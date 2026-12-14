@@ -33,11 +33,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)));
-          }
-          return response;
+          if (!response.ok || response.type !== 'basic') return response;
+          return caches.open(CACHE_NAME)
+            .then((cache) => cache.put('./index.html', response.clone()))
+            .then(() => response);
         })
         .catch(() => caches.match('./index.html'))
     );
