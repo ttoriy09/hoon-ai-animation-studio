@@ -49,3 +49,8 @@ Cloudflare Worker에 배포하려면 Cloudflare 계정 인증과 해당 계정�
 - Deploy the Worker with `npm run deploy` after secrets are configured.
 
 Image generation uses Workers AI usage. Video generation calls fal.ai and can incur provider charges. The key is never stored in browser code. This MVP does not yet include login, per-user quotas, R2 media storage, audio generation, or a complete editing/rendering timeline.
+
+
+## Media endpoint safety gate
+
+Paid or quota-consuming media endpoints are disabled unless `MEDIA_GENERATION_ENABLED=true`. Before enabling this variable, protect the Worker hostname (including `workers.dev`) with Cloudflare Access and confirm only authorized users can reach it. The current application does not yet implement user accounts or per-user quotas. Do not enable public generation on an unrestricted Worker. Set the variable in the Cloudflare Worker configuration only after the access policy is verified. Store `FAL_KEY` as a Worker secret; never add it to GitHub or browser JavaScript.
