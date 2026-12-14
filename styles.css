@@ -138,3 +138,9 @@ body{background:radial-gradient(ellipse at 72% -18%,rgba(117,75,43,.17),transpar
  .mm-statusbar button{margin-left:auto}
 }
 @media(prefers-reduced-motion:reduce){.mm-studio *{scroll-behavior:auto!important;transition:none!important}}
+
+@media(max-width:1100px) and (min-width:761px){
+ .mm-studio-grid{grid-template-columns:minmax(180px,220px) minmax(0,1fr);align-items:stretch}
+ .mm-chat-pane{grid-column:1/-1;min-height:420px}
+ .mm-chat-messages{max-height:340px}
+}
