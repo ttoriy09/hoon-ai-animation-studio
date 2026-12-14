@@ -45,12 +45,12 @@ function saveChatThreads() {
 }
 function updateAgentWork(stage, progress, detail = '') {
   agentWork = stage ? { stage, progress: Math.max(0, Math.min(100, Number(progress) || 0)), detail } : null;
-  const host = document.querySelector('#agent-work-progress');
+  const host = document.querySelector('#agent-work-progress-slot');
   if (host) host.innerHTML = agentWork ? agentWorkMarkup() : '';
 }
 function agentWorkMarkup() {
   if (!agentWork) return '';
-  return `<section class="agent-work-progress" id="agent-work-progress" role="status" aria-live="polite">
+  return `<section class="agent-work-progress" role="status" aria-live="polite">
     <div class="agent-work-top"><span class="agent-work-indicator"><i></i> AI 작업 진행 중</span><b>${agentWork.progress}%</b></div>
     <div class="agent-work-track" role="progressbar" aria-label="AI 작업 단계별 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${agentWork.progress}"><i style="width:${agentWork.progress}%"></i></div>
     <div class="agent-work-stage"><b>${escapeHtml(agentWork.stage)}</b><small>${escapeHtml(agentWork.detail || '현재 단계가 진행 중입니다.')}</small></div>
@@ -61,7 +61,7 @@ function finishAgentWork(detail = '요청한 작업이 완료되었습니다.') 
   updateAgentWork('완료', 100, detail);
   const finished = agentWork;
   clearTimeout(agentWorkTimer);
-  agentWorkTimer = setTimeout(() => { if (agentWork === finished) { updateAgentWork(null); const host = document.querySelector('#agent-work-progress'); if (host) host.remove(); } }, 2400);
+  agentWorkTimer = setTimeout(() => { if (agentWork === finished) { updateAgentWork(null); const host = document.querySelector('#agent-work-progress-slot'); if (host) host.innerHTML = ''; } }, 2400);
 }
 function ensureChatThread() {
   if (!chatThreads.length) {
@@ -645,6 +645,21 @@ app.addEventListener('change', (event) => {
   }
   if (field.matches('[data-project-field]')) scheduleSave();
 });
+function syncChatViewport() {
+  const viewport = window.visualViewport;
+  const height = viewport?.height || window.innerHeight;
+  document.documentElement.style.setProperty('--chat-visual-height', `${Math.round(height)}px`);
+}
+window.addEventListener('resize', syncChatViewport, { passive: true });
+window.visualViewport?.addEventListener('resize', syncChatViewport, { passive: true });
+window.visualViewport?.addEventListener('scroll', syncChatViewport, { passive: true });
+app.addEventListener('focusin', (event) => {
+  if (event.target.matches('.agent-fullscreen textarea, .agent-fullscreen input')) {
+    syncChatViewport();
+    window.setTimeout(() => event.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 120);
+  }
+});
+syncChatViewport();
 window.addEventListener('online', updateNetwork);
 window.addEventListener('offline', updateNetwork);
 
