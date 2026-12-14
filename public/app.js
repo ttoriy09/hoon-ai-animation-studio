@@ -282,8 +282,8 @@ function localCommand(message) {
     return tasks.length ? tasks.map((task) => `• ${task.title} — ${statusLabel[task.status] || task.status}`).join('\n') : '현재 프로젝트에 등록된 작업이 없습니다.';
   }
   if (/^(장면 추가|새 장면 추가)$/.test(normalized)) { addScene(); return '현재 프로젝트에 빈 장면을 추가해 저장했어요. 장면의 대사나 연출은 스토리보드에서 직접 작성해 주세요.'; }
-  if (/^(도움말|help)$/.test(normalized)) return '사용 가능한 로컬 명령: “프로젝트 목록”, “작업 목록”, “장면 추가”. 대본 자동 작성이나 이미지·영상 생성은 AI Provider 미연결로 실행할 수 없습니다.';
-  return '이 요청은 로컬 명령 범위를 벗어납니다. 대화형 AI Provider가 연결되지 않아 대본 생성, 분석, 이미지·영상 생성은 실행하지 않았어요. “도움말”을 입력하면 현재 가능한 로컬 명령을 볼 수 있습니다.';
+  if (/^(도움말|help)$/.test(normalized)) return '사용 가능한 빠른 명령: “프로젝트 목록”, “작업 목록”, “장면 추가”. 일반적인 질문과 대본 기획은 AI 채팅으로 요청할 수 있어요. 이미지·영상 생성은 별도의 미디어 Provider 연결 상태에 따라 사용할 수 있습니다.';
+  return '이 요청은 빠른 명령이 아닙니다. AI 채팅에서 자연어로 질문해 주세요. “도움말”을 입력하면 사용 가능한 빠른 명령을 볼 수 있습니다.';
 }
 async function generateSceneImage(form) {
   const data = new FormData(form); const prompt = String(data.get('prompt') || '').trim(); if (!prompt) return toast('이미지 프롬프트를 입력해 주세요.', 'error');
