@@ -13,7 +13,7 @@ const systemPrompt = (project) => [
   JSON.stringify(project || { title: "선택된 프로젝트 없음" })
 ].join("\n\n");
 
-async function callExternal(env, messages) {
+async function callExternal(env, messages, responseFormat) {
   const base = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
@@ -59,12 +59,13 @@ function extractModelText(value, depth = 0) {
   return "";
 }
 
-async function callWorkersAI(env, messages) {
+async function callWorkersAI(env, messages, responseFormat) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
   const model = workersModelId(env);
   const response = await env.AI.run(model, {
     messages,
-    max_tokens: 1200
+    max_tokens: 2800,
+    ...(responseFormat?.type === "json_object" ? { response_format: { type: "json_object" } } : {})
   });
   const answer = extractModelText(response);
   if (!answer) {
@@ -74,7 +75,7 @@ async function callWorkersAI(env, messages) {
   return answer;
 }
 
-async function generateReply(env, project, history, message) {
+async function generateReply(env, project, history, message, responseFormat) {
   const messages = [
     { role: "system", content: systemPrompt(project) },
     ...history.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content })),
@@ -82,14 +83,14 @@ async function generateReply(env, project, history, message) {
   ];
   if (env.OPENAI_API_KEY && env.OPENAI_MODEL) {
     try {
-      return { text: await callExternal(env, messages), provider: "external", mode: "live" };
+      return { text: await callExternal(env, messages, responseFormat), provider: "external", mode: "live" };
     } catch (error) {
       if (!env.AI) throw error;
       // The external provider is preferred; Workers AI is the configured fallback.
     }
   }
   if (env.AI) {
-    return { text: await callWorkersAI(env, messages), provider: "cloudflare-workers-ai", mode: "live" };
+    return { text: await callWorkersAI(env, messages, responseFormat), provider: "cloudflare-workers-ai", mode: "live" };
   }
   throw new Error("사용 가능한 AI 모델이 연결되지 않았습니다. Cloudflare Workers AI 바인딩 또는 서버 측 외부 AI 설정을 확인해 주세요.");
 }
@@ -122,7 +123,7 @@ export class AgentSession {
     if (body.reset) await this.ctx.storage.delete("history");
     const history = await this.ctx.storage.get("history") || [];
     try {
-      const result = await generateReply(this.env, body.project, history, body.message);
+      const result = await generateReply(this.env, body.project, history, body.message, body.responseFormat);
       const updated = [
         ...history,
         { role: "user", content: body.message, createdAt: new Date().toISOString() },
