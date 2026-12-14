@@ -8,7 +8,7 @@ const formatDate = (value) => new Intl.DateTimeFormat('ko-KR', { month: 'short',
 
 let projects = [];
 let activeProjectId = localStorage.getItem('hoon-active-project');
-let currentPage = 'home';
+let currentPage = sessionStorage.getItem('hoon-studio-entered') === '1' ? 'home' : 'intro';
 let activeStudioPane = 'board';
 let selectedSceneId = null;
 let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
@@ -99,7 +99,18 @@ function projectCard(project) {
 function taskRow(task, compact = false) {
   return `<div class="task-row ${compact ? 'compact' : ''}"><span class="task-icon">${task.kind === '이미지 생성' ? '▧' : task.kind === '시나리오' ? '▤' : '✦'}</span><span class="task-copy"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · ${escapeHtml(task.note || '')}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span></div>`;
 }
+function renderIntro() {
+  return `
+    <main class="intro-page">
+      <div class="intro-nav"><a class="intro-brand" href="#" data-action="enter-studio"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>AI ANIMATION STUDIO</small></span></a><span class="intro-nav-tag">AGENT-POWERED CREATIVE WORKSPACE</span><button class="button button-glass" data-action="enter-studio">스튜디오 열기 ↗</button></div>
+      <section class="intro-hero"><div class="intro-copy"><span class="intro-overline"><i></i> YOUR AI FILM CREW IS READY</span><h1>이제, 시네마틱 영상과<br>단편 영화는<br><em>AI 에이전트에게 맡기세요.</em></h1><p>창작의 부담에서 벗어나세요.<br>아이디어를 들려주면 에이전트와 함께 기획하고, 장면을 구성하고, 제작 과정을 관리할 수 있습니다.</p><div class="intro-actions"><button class="button button-primary intro-start" data-action="enter-studio">나만의 스튜디오 시작하기 <span>→</span></button><span class="intro-caption">IDEA IN. STORY OUT. YOUR VISION.</span></div></div>
+      <div class="intro-art" aria-hidden="true"><div class="intro-glow"></div><div class="intro-film-ring film-ring-one"></div><div class="intro-film-ring film-ring-two"></div><div class="intro-film-core"><span>✦</span><b>HOON AI</b><small>CREATIVE DIRECTOR</small></div><div class="intro-float intro-float-a">✧ <b>STORY</b><small>아이디어를 이야기로</small></div><div class="intro-float intro-float-b">▣ <b>SCENES</b><small>장면과 스토리보드</small></div><div class="intro-float intro-float-c">▶ <b>MOTION</b><small>이미지와 영상 워크플로</small></div></div></section>
+      <section class="intro-benefits"><article><span>01</span><b>기획부터 한곳에서</b><small>프로젝트와 스토리를 체계적으로 정리</small></article><article><span>02</span><b>에이전트와 협업</b><small>대화로 다음 제작 단계를 구상</small></article><article><span>03</span><b>제작 흐름을 한눈에</b><small>장면, 미디어, 작업 상태를 통합 관리</small></article></section>
+      <footer class="intro-footer"><span>HOON AI ANIMATION STUDIO</span><span>YOUR STORY DESERVES A STUDIO.</span></footer>
+    </main>`;
+}
 function render() {
+  if (currentPage === 'intro') { app.innerHTML = renderIntro(); return; }
   const project = activeProject();
   const nav = navItems.map(([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`).join('');
   const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'media' ? renderMedia(project) : currentPage === 'agent' ? renderAgent(project) : renderSettings();
@@ -110,58 +121,16 @@ function pageHeader(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 }
 function renderHome(project) {
-  const totalScenes = projects.reduce((sum, item) => sum + (item.scenes?.length || 0), 0);
   const allTasks = projects.flatMap((item) => item.tasks || []);
-  const pendingTasks = allTasks.filter((task) => ['queued', 'blocked', 'failed', 'review'].includes(task.status)).length;
-  const heroTitle = '이제, 시네마틱 영상과 단편 영화는<br><em>AI 에이전트에게 맡기세요.</em>';
+  const needsAttention = allTasks.filter((task) => ['queued','blocked','failed','review'].includes(task.status)).length;
+  const scenes = projects.reduce((sum, item) => sum + (item.scenes?.length || 0), 0);
+  const features = [['agent','✳','AI 에이전트','아이디어부터 제작 계획까지 대화로 설계','에이전트 작업실'],['projects','▧','프로젝트 관리','작품과 제작 데이터를 한곳에서 관리','프로젝트 라이브러리'],['story','▤','대본 · 스토리보드','시놉시스, 대본, 장면과 컷 구성','스토리 워크벤치'],['characters','♙','캐릭터 관리','등장인물의 설정과 디자인 정보 정리','캐릭터 바이블'],['media','▣','이미지 · 영상 생성','연결된 생성 모델로 미디어 작업 요청','미디어 랩'],['queue','◷','제작 작업 큐','대기·검토·완료 상태와 진행 흐름 확인','작업 모니터']];
   return `
-    <section class="cinema-hero">
-      <div class="cinema-hero-noise"></div>
-      <div class="cinema-hero-copy">
-        <div class="cinema-kicker"><span class="live-pulse"></span> HOON AI · AGENT PRODUCTION STUDIO</div>
-        <h1>${heroTitle}</h1>
-        <p class="cinema-lead">창작의 부담에서 벗어나세요.<br>에이전트가 기획부터 제작 워크플로까지 함께합니다.</p>
-        <div class="cinema-hero-actions">
-          <button class="button button-primary cinema-cta" data-page="agent">✦ AI 에이전트에게 제작 맡기기 <span>→</span></button>
-          <button class="button button-glass" data-action="new-project">프로젝트 직접 시작</button>
-        </div>
-        <div class="cinema-proof"><span>01 <b>기획 · 스토리</b></span><i></i><span>02 <b>스토리보드</b></span><i></i><span>03 <b>이미지 · 영상 생성</b></span></div>
-      </div>
-      <div class="cinema-visual" aria-hidden="true">
-        <div class="cinema-ring ring-a"></div><div class="cinema-ring ring-b"></div>
-        <div class="cinema-core"><span>✦</span><small>AI<br>DIRECTOR</small></div>
-        <div class="cinema-orbit-card orbit-card-one"><span>✧</span><b>STORY</b><small>창작 설계</small></div>
-        <div class="cinema-orbit-card orbit-card-two"><span>▣</span><b>SCENE</b><small>장면 구성</small></div>
-        <div class="cinema-orbit-card orbit-card-three"><span>▶</span><b>FILM</b><small>영상 제작</small></div>
-        <div class="cinema-visual-caption">YOUR IDEA <b>→</b> YOUR FILM</div>
-      </div>
-      <div class="cinema-hero-bottom"><span>CREATIVE WORKFLOW, REIMAGINED</span><span>MADE FOR STORYTELLERS</span></div>
-    </section>
-    <section class="workflow-band">
-      <div class="workflow-heading"><div><span class="eyebrow">ONE CREATIVE PARTNER</span><h2>아이디어만 들려주세요.<br><em>제작의 다음 단계를 함께 설계합니다.</em></h2></div><p>AI 에이전트와 대화하며 작품의 방향을 잡고, 프로젝트에 필요한 작업을 정리하세요.</p></div>
-      <div class="workflow-steps">
-        <article><span>01</span><i>✧</i><b>아이디어 브리핑</b><small>장르, 분위기, 러닝타임과 목표를 정리</small></article>
-        <article><span>02</span><i>▤</i><b>스토리 설계</b><small>시놉시스, 대본과 장면 구성</small></article>
-        <article><span>03</span><i>▧</i><b>비주얼 제작</b><small>스토리보드 이미지와 영상 생성 요청</small></article>
-        <article><span>04</span><i>▶</i><b>검토와 완성</b><small>결과를 확인하고 제작 방향을 다듬기</small></article>
-      </div>
-    </section>
-    <section class="home-workspace">
-      <div class="workspace-intro"><div><span class="eyebrow">YOUR PRODUCTION DESK</span><h2>창작 작업실</h2><p>프로젝트와 제작 진행 상황을 한눈에 확인하세요.</p></div><button class="button button-quiet button-small" data-page="projects">모든 프로젝트 보기 ↗</button></div>
-      <div class="stats-grid">
-        <article class="stat-card"><span class="stat-icon violet">▧</span><span class="stat-label">프로젝트</span><b>${projects.length.toString().padStart(2,'0')}<small> 작품</small></b><small class="stat-note">내 작업 공간</small></article>
-        <article class="stat-card"><span class="stat-icon cyan">▤</span><span class="stat-label">등록된 장면</span><b>${totalScenes.toString().padStart(2,'0')}<small> 장면</small></b><small class="stat-note">스토리보드 구성</small></article>
-        <article class="stat-card"><span class="stat-icon pink">✳</span><span class="stat-label">작업 진행률</span><b>${project ? percent(project) : 0}<small>%</small></b><small class="stat-note">선택 프로젝트 기준</small></article>
-        <article class="stat-card"><span class="stat-icon green">◷</span><span class="stat-label">확인할 작업</span><b>${pendingTasks.toString().padStart(2,'0')}<small> 건</small></b><small class="stat-note">검토 · 대기 · 연결 확인</small></article>
-      </div>
-      <div class="dashboard-grid">
-        <section class="panel projects-panel"><div class="section-heading"><div><span class="eyebrow">RECENT PROJECTS</span><h2>최근 프로젝트 <span class="count">${projects.length}</span></h2></div><button class="text-button" data-page="projects">전체 보기 →</button></div><div class="project-list">${projects.slice(0,3).map(projectCard).join('') || '<div class="empty-inline">첫 프로젝트를 시작해 보세요.</div>'}</div></section>
-        <section class="panel progress-panel"><div class="section-heading"><div><span class="eyebrow">ACTIVE WORKSPACE</span><h2>현재 작업</h2></div><button class="more-button" data-page="queue">···</button></div>
-          ${project ? `<div class="current-project"><span class="mini-cover">✦</span><span><b>${escapeHtml(project.title)}</b><small>${escapeHtml(project.genre || '장르 미정')} · ${project.runtime || '—'}분</small></span><span class="badge badge-local">LOCAL</span></div><div class="progress-head"><span>제작 진행률</span><b>${percent(project)}%</b></div><div class="progress-track"><i style="width:${percent(project)}%"></i></div><div class="queue-preview"><div class="section-heading"><h3>최근 작업 항목</h3><button class="text-button" data-page="queue">작업 큐 →</button></div>${(project.tasks || []).slice(0,2).map((task) => taskRow(task,true)).join('') || '<p class="muted">등록된 작업이 없습니다.</p>'}</div>` : '<div class="empty-inline">프로젝트를 만들면 제작 현황이 표시됩니다.</div>'}
-        </section>
-      </div>
-    </section>
-    <section class="agent-callout"><div class="agent-callout-icon">✳</div><div><span class="eyebrow">MEET YOUR AI SHOWRUNNER</span><h3>혼자 고민하지 말고, 에이전트와 함께 만드세요.</h3><p>현재 연결된 모델과 기능 범위 안에서 대화·기획을 진행합니다. 이미지와 영상 생성은 계정 및 Provider 설정에 따라 사용할 수 있습니다.</p></div><button class="button button-primary" data-page="agent">에이전트 작업실 열기 →</button></section>
+    <section class="studio-welcome"><div><span class="eyebrow">HOON AI · CREATIVE COMMAND CENTER</span><h1>스튜디오 대시보드</h1><p>오늘의 창작 작업을 확인하고, 필요한 도구를 바로 실행하세요.</p></div><div class="welcome-actions"><span class="studio-live"><i></i> WORKSPACE READY</span><button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button></div></section>
+    <section class="studio-overview"><article class="overview-card overview-main"><span class="overview-label">ACTIVE PROJECT</span><div class="overview-project"><span class="overview-art">✦</span><div><b>${escapeHtml(project?.title || '아직 프로젝트가 없습니다')}</b><small>${escapeHtml(project?.genre || '새로운 작품을 시작해 보세요')} · ${project?.scenes?.length || 0}개 장면</small></div></div><div class="overview-progress"><div><span>제작 진행률</span><b>${project ? percent(project) : 0}%</b></div><i><span style="width:${project ? percent(project) : 0}%"></span></i></div><button class="overview-link" data-page="projects">프로젝트 열기 <b>→</b></button></article><article class="overview-card"><span class="overview-label">ALL PROJECTS</span><strong>${projects.length.toString().padStart(2,'0')}</strong><small>등록된 작품</small><span class="overview-symbol">▧</span></article><article class="overview-card"><span class="overview-label">STORY SCENES</span><strong>${scenes.toString().padStart(2,'0')}</strong><small>전체 장면 수</small><span class="overview-symbol">▤</span></article><article class="overview-card"><span class="overview-label">TASKS TO REVIEW</span><strong>${needsAttention.toString().padStart(2,'0')}</strong><small>대기 및 확인 필요</small><span class="overview-symbol">◷</span></article></section>
+    <section class="feature-section"><div class="section-heading"><div><span class="eyebrow">YOUR CREATIVE TOOLKIT</span><h2>무엇을 만들어 볼까요?</h2><p>여섯 가지 핵심 도구를 선택해 제작을 시작하세요.</p></div><span class="feature-section-note">6 CORE TOOLS</span></div><div class="feature-grid">${features.map(([page,icon,title,desc,tag],index)=>`<button class="feature-card" data-page="${page}"><span class="feature-card-top"><i>${icon}</i><small>0${index+1}</small></span><b>${title}</b><p>${desc}</p><span class="feature-card-bottom"><small>${tag}</small><strong>↗</strong></span></button>`).join('')}</div></section>
+    <section class="studio-lower-grid"><section class="panel recent-panel"><div class="section-heading"><div><span class="eyebrow">RECENT WORK</span><h2>최근 프로젝트</h2></div><button class="text-button" data-page="projects">모두 보기 →</button></div><div class="project-list">${projects.slice(0,3).map(projectCard).join('') || '<div class="empty-inline">첫 번째 프로젝트를 시작해 보세요.</div>'}</div></section><section class="panel activity-panel"><div class="section-heading"><div><span class="eyebrow">PRODUCTION MONITOR</span><h2>작업 현황</h2></div><button class="text-button" data-page="queue">작업 큐 →</button></div>${project?.tasks?.length ? project.tasks.slice(0,4).map((task)=>taskRow(task,true)).join('') : '<div class="empty-inline">진행 중인 작업이 없습니다.</div>'}<div class="monitor-foot"><span>현재 기기 로컬 저장</span><span class="badge badge-local">LOCAL WORKSPACE</span></div></section></section>
+    <section class="studio-agent-banner"><span class="agent-banner-icon">✳</span><div><span class="eyebrow">AI AGENT WORKSPACE</span><b>창작의 다음 단계를 에이전트와 상의하세요.</b><small>대화형 기획 및 작업 지원은 연결된 모델과 현재 구현된 기능 범위에서 제공됩니다.</small></div><button class="button button-primary" data-page="agent">에이전트 열기 →</button></section>
   `;
 }
 function renderProjects(project) {
@@ -420,6 +389,7 @@ app.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const action = button.dataset.action;
+  if (action === 'enter-studio') { sessionStorage.setItem('hoon-studio-entered','1'); currentPage = 'home'; render(); return; }
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
   if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); currentPage = 'projects'; render(); }
