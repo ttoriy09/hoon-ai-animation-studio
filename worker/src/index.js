@@ -150,7 +150,8 @@ export default {
         body: JSON.stringify({
           message,
           project: sanitizeProject(body.project),
-          reset: Boolean(body.reset)
+          reset: Boolean(body.reset),
+          responseFormat: body.responseFormat?.type === "json_object" ? { type: "json_object" } : undefined
         })
       });
       const result = await response.json().catch(() => ({ error: "에이전트 응답을 읽지 못했습니다." }));
