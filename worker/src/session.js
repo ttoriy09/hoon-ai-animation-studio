@@ -25,7 +25,8 @@ async function callExternal(env, messages, responseFormat) {
       model: env.OPENAI_MODEL,
       messages,
       temperature: 0.7,
-      max_tokens: 2800
+      max_tokens: 2800,
+      ...(responseFormat?.type === "json_object" ? { response_format: { type: "json_object" } } : {})
     }),
     signal: AbortSignal.timeout(45000)
   });
