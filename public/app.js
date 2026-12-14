@@ -403,6 +403,12 @@ async function sendChat(message) {
 }
 
 app.addEventListener('click', async (event) => {
+  const demoButton = event.target.closest('[data-demo-action]');
+  if (demoButton) {
+    if (demoButton.dataset.demoAction === 'login' && profile.displayName) { demoSession = true; localStorage.setItem('hoon-demo-session', '1'); toast('이 기기에서 체험 로그인했어요.'); render(); }
+    if (demoButton.dataset.demoAction === 'logout') { demoSession = false; localStorage.removeItem('hoon-demo-session'); toast('체험 로그아웃했어요.'); render(); }
+    return;
+  }
   const modeButton = event.target.closest('[data-account-mode]');
   if (modeButton) { accountMode = modeButton.dataset.accountMode; render(); return; }
   const pageButton = event.target.closest('[data-page]');
@@ -450,6 +456,7 @@ app.addEventListener('click', async (event) => {
 app.addEventListener('submit', (event) => {
   if (event.target.id === 'project-form') { event.preventDefault(); newProject(event.target); }
   if (event.target.id === 'profile-form') { event.preventDefault(); const data = new FormData(event.target); profile = { displayName: String(data.get('displayName') || '').trim(), bio: String(data.get('bio') || '').trim() }; localStorage.setItem('hoon-profile', JSON.stringify(profile)); render(); toast('프로필을 이 기기에 저장했어요.'); }
+  if (event.target.id === 'demo-signup-form') { event.preventDefault(); const data = new FormData(event.target); const name = String(data.get('displayName') || '').trim(); if (!name) return; profile = { ...profile, displayName: name }; localStorage.setItem('hoon-profile', JSON.stringify(profile)); demoSession = true; localStorage.setItem('hoon-demo-session', '1'); accountMode = 'login'; render(); toast('시험용 체험 계정을 만들었어요.'); }
   if (event.target.id === 'chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; sendChat(message); }
   if (event.target.id === 'media-image-form') { event.preventDefault(); generateSceneImage(event.target); }
   if (event.target.id === 'media-video-form') { event.preventDefault(); requestSceneVideo(event.target); }
@@ -495,7 +502,7 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId); else localStorage.removeItem('hoon-active-project');
     render();
-    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok && (health.providers?.external || health.providers?.workersAI) ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; const project = activeProject(); if (project) fetch(`/api/agent/history?projectId=${encodeURIComponent(project.id)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent' || currentPage === 'home') render(); } }).catch(() => {}); if (currentPage === 'agent' || currentPage === 'home') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; if (currentPage === 'agent' || currentPage === 'home') render(); });
+    fetch('/api/health?probe=1').then((response) => response.ok ? response.json() : Promise.reject(new Error('AI 상태 확인 API에 접근할 수 없습니다.'))).then((health) => { agentApiStatus = health.ok && (health.providers?.external || health.providers?.workersAI) ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; if (!health.providers?.workersAI && health.aiProbeError) console.warn('Workers AI probe failed:', health.aiProbeError); mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; const project = activeProject(); const historyId = project?.id || 'studio-general'; fetch(`/api/agent/history?projectId=${encodeURIComponent(historyId)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent' || currentPage === 'home') render(); } }).catch(() => {}); if (currentPage === 'agent' || currentPage === 'home') render(); }).catch((error) => { agentApiStatus = 'offline'; agentApiProvider = 'none'; console.warn('AI status check failed:', error); if (currentPage === 'agent' || currentPage === 'home') render(); });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {
