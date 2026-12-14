@@ -35,9 +35,20 @@ async function callExternal(env, messages) {
   return answer.trim();
 }
 
+function workersModelId(env) {
+  const configured = String(env.WORKERS_AI_MODEL || "").trim();
+  // The legacy model stopped serving responses in May 2026. Keep old dashboard
+  // variables working by mapping them to Cloudflare's active fast variant.
+  if (!configured || configured === "@cf/meta/llama-3.1-8b-instruct") {
+    return "@cf/meta/llama-3.1-8b-instruct-fast";
+  }
+  return configured;
+}
+
 async function callWorkersAI(env, messages) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
-  const response = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", {
+  const model = workersModelId(env);
+  const response = await env.AI.run(model, {
     messages,
     max_tokens: 1200
   });
@@ -63,11 +74,7 @@ async function generateReply(env, project, history, message) {
   if (env.AI) {
     return { text: await callWorkersAI(env, messages), provider: "cloudflare-workers-ai", mode: "live" };
   }
-  return {
-    text: "현재 Cloudflare Worker에는 사용할 수 있는 AI Provider가 설정되지 않았습니다. 대화 내용은 이 세션에 저장되었지만 실제 AI 추론은 실행하지 않았어요. Cloudflare Workers AI 바인딩을 활성화하거나 서버 측 OPENAI_API_KEY와 OPENAI_MODEL을 설정해 주세요.",
-    provider: "none",
-    mode: "local"
-  };
+  throw new Error("사용 가능한 AI 모델이 연결되지 않았습니다. Cloudflare Workers AI 바인딩 또는 서버 측 외부 AI 설정을 확인해 주세요.");
 }
 
 export class AgentSession {
@@ -107,9 +114,10 @@ export class AgentSession {
       await this.ctx.storage.put("history", updated);
       return Response.json({ reply: result.text, provider: result.provider, mode: result.mode, history: updated });
     } catch (error) {
+      const detail = String(error?.message || error || "알 수 없는 오류").slice(0, 360);
       return Response.json({
-        error: "AI Provider 요청을 처리하지 못했습니다.",
-        detail: this.env.NODE_ENV === "development" ? String(error?.message || error) : undefined,
+        error: "AI 모델 응답 생성에 실패했습니다.",
+        detail,
         provider: "error",
         mode: "failed"
       }, { status: 502 });
