@@ -1,56 +1,79 @@
 # HOON AI Animation Studio
 
-스마트폰 우선의 오프라인 제작 공간을 목표로 하는 AI 애니메이션 제작 워크플로 플랫폼입니다. 현재 저장소는 **초기 MVP**이며, 구현된 기능과 미연결 기능을 UI에서 구분합니다.
+스마트폰 우선의 AI 애니메이션 제작 워크플로 플랫폼입니다. 현재 저장소는 초기 MVP이며, 실제 연결된 기능과 아직 준비 중인 기능을 구분합니다.
 
 ## 현재 구현
+
 - 반응형 대시보드 및 프로젝트 생성·수정·삭제
-- IndexedDB 기반 프로젝트별 로컬 저장
-- 대본/스토리보드 장면 메모 및 캐릭터 설정 편집
-- 작업 목록 등록, 상태 관리, Provider 미연결 작업 표시
-- 프로젝트/전체 프로젝트 JSON 백업 및 가져오기
-- PWA manifest, Service Worker 앱 셸 캐시, 온라인·오프라인 상태
-- 제한된 로컬 명령(프로젝트 목록, 작업 목록, 빈 장면 추가)
-- Cloudflare Worker 기반 에이전트 API 기초 구조
+- IndexedDB 기반 브라우저 로컬 저장
+- 대본·스토리보드 장면 메모와 캐릭터 설정 편집
+- 작업 목록과 진행 상태 관리
+- 프로젝트 JSON 백업 및 가져오기
+- PWA manifest와 Service Worker 앱 셸 캐시
+- Cloudflare Worker 기반 프로젝트별 에이전트 API 기초 구조
+- Cloudflare Workers AI 이미지 생성 및 fal.ai 영상 생성 API의 서버 측 연결 코드
 
-## 아직 연결되지 않은 기능
-이미지·영상·음성 생성, 참조 이미지 업로드, 실시간 클라우드 동기화, 사용자 로그인/권한, 모션 편집, 타임라인 및 MP4 렌더링은 아직 완성되지 않았습니다. AI API 키는 브라우저 코드나 GitHub 저장소에 넣지 마세요.
+## 아직 완성되지 않은 기능
 
-## 빌드 및 배포
-이 저장소는 Vite/React 등의 dist 번들을 만드는 프로젝트가 아닙니다. wrangler.toml에서 Worker가 루트 정적 파일을 제공하도록 구성되어 있으므로, npm run build는 파일 존재 여부와 JavaScript 문법을 검사하고 실제 배포는 Wrangler가 수행합니다.
+사용자 로그인·권한, 프로젝트 클라우드 동기화, 완성형 AI 제작 에이전트의 도구 실행, 모션 편집, 실제 타임라인 렌더링 및 MP4 내보내기는 아직 완성되지 않았습니다. 미리보기 화면 일부는 정적 예시입니다.
+
+## 저장소 구조
+
+```text
+public/                 브라우저에 제공되는 정적 웹 파일
+  index.html
+  app.js
+  db.js
+  styles.css
+  sw.js
+  manifest.webmanifest
+  icon.svg
+worker/src/             Cloudflare Worker API
+  index.js
+  session.js
+scripts/
+  check-build.mjs       배포 전 파일·설정·문법 검사
+wrangler.toml           Worker 이름, 진입점, 바인딩, 정적 자산 설정
+package.json
+```
+
+**정적 웹 파일의 기준 위치는 `public/`입니다.** Wrangler가 이 폴더만 정적 자산으로 배포합니다. 프로젝트 루트 전체를 자산 폴더로 지정하면 `node_modules`까지 포함되어 배포가 실패할 수 있습니다.
+
+## 로컬 개발 및 배포
 
 Node.js 20 이상이 필요합니다.
+
 ```sh
 npm install
 npm run build
 npx wrangler login
-npm run deploy
-```
-
-로컬 개발 서버:
-```sh
 npm run dev
 ```
 
-Cloudflare 대시보드에서 빌드/배포를 설정할 때:
-- Root directory: 저장소 루트
-- Build command: npm run build
-- Deploy command: npm run deploy
-- Build output directory: 별도 정적 출력 폴더를 지정하지 않습니다. Worker 배포는 Wrangler가 담당합니다.
+배포:
 
-Cloudflare Worker에 배포하려면 Cloudflare 계정 인증과 해당 계정의 Durable Objects 및 Workers AI 설정이 필요합니다. 외부 AI Provider를 쓸 경우 비밀 값은 Cloudflare Worker Secrets에만 등록하세요.
+```sh
+npx wrangler deploy
+```
 
-## 브라우저에서 정적 미리보기
-정적 파일 서버에서 프로젝트 루트를 제공할 수 있습니다. Service Worker와 PWA 설치에는 HTTPS 또는 localhost가 필요합니다. 프로젝트 데이터는 현재 브라우저의 IndexedDB에 저장되므로, 브라우저 데이터 삭제 전 JSON 백업을 권장합니다.
+Cloudflare Workers Builds 설정:
 
-## Media generation setup
+- Production branch: `feature/agent-orchestrator`
+- Root directory: 저장소 루트 `/`
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
 
-- Image: Cloudflare Workers AI binding is declared in `wrangler.toml`; verify Workers AI access, model availability, and account quota.
-- Video: configure the server-side secret with `npx wrangler secret put FAL_KEY`. The default queue model is `fal-ai/ltx-video`.
-- Deploy the Worker with `npm run deploy` after secrets are configured.
+`wrangler.toml`의 현재 배포 대상 Worker 이름은 `hoon-ai-animation-studio`이며, 정적 자산 경로는 `./public`입니다. 배포 전 이 설정을 확인하세요.
 
-Image generation uses Workers AI usage. Video generation calls fal.ai and can incur provider charges. The key is never stored in browser code. This MVP does not yet include login, per-user quotas, R2 media storage, audio generation, or a complete editing/rendering timeline.
+## AI Provider 설정과 보안
 
+- 에이전트: Worker의 `AI` 바인딩 또는 서버 측 OpenAI 호환 Provider Secret을 사용합니다.
+- 이미지: Cloudflare Workers AI 바인딩과 모델 접근 권한이 필요합니다.
+- 영상: fal.ai의 `FAL_KEY`를 Worker Secret으로 등록해야 합니다.
+- API 키를 브라우저 코드나 GitHub 저장소에 넣지 마세요.
 
-## Media endpoint safety gate
+이미지·영상 생성 API는 기본적으로 비활성화되어 있습니다. 로그인·사용자별 사용량 제한이 구현되기 전에는 공개 Worker에서 생성 기능을 활성화하지 마세요. 활성화 전에 Worker 주소(`workers.dev` 포함)를 Cloudflare Access 등으로 보호하고 접근 정책을 확인해야 합니다. Workers AI 및 fal.ai 사용에는 계정별 요금이나 사용량 제한이 적용될 수 있습니다.
 
-Paid or quota-consuming media endpoints are disabled unless `MEDIA_GENERATION_ENABLED=true`. Before enabling this variable, protect the Worker hostname (including `workers.dev`) with Cloudflare Access and confirm only authorized users can reach it. The current application does not yet implement user accounts or per-user quotas. Do not enable public generation on an unrestricted Worker. Set the variable in the Cloudflare Worker configuration only after the access policy is verified. Store `FAL_KEY` as a Worker secret; never add it to GitHub or browser JavaScript.
+## 데이터와 현재 한계
+
+프로젝트 데이터는 현재 사용 중인 브라우저의 IndexedDB에 저장됩니다. 다른 기기와 자동 동기화되지 않으므로 브라우저 데이터를 삭제하기 전에 JSON 백업을 권장합니다. Worker API와 미디어 생성 기능은 Cloudflare 계정에서 실제 배포·연결 테스트를 마쳐야 사용할 수 있습니다.
