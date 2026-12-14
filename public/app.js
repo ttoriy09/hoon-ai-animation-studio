@@ -211,16 +211,17 @@ function renderAgent(project) {
 function renderMedia(project) {
   const options = '<option value="">프로젝트 공통 미디어</option>' + (project?.scenes || []).map((scene) => '<option value="' + escapeHtml(scene.id) + '">' + escapeHtml(scene.title || '이름 없는 씬') + '</option>').join('');
   const assets = project?.mediaAssets || [];
-  return pageHeader('MEDIA GENERATION LAB', '미디어 생성', '이미지와 영상 생성 요청 및 프로젝트 결과물을 관리하세요.', '<button class="button button-quiet button-small" data-page="agent">AI 대화로 제작하기 ↗</button>') +
-    '<div class="media-generation-grid"><section class="panel media-generation-card"><h2>이미지 만들기</h2><form id="media-image-form"><label>장면 설명<textarea name="prompt" rows="4" maxlength="1800" required placeholder="원하는 이미지 장면과 화풍을 설명하세요."></textarea></label><label>연결할 씬<select name="sceneId">' + options + '</select></label><button class="button button-primary" type="submit">✦ 이미지 생성 요청</button></form><div id="media-image-result"></div></section>' +
-    '<section class="panel media-generation-card"><h2>동영상 만들기</h2><form id="media-video-form"><label>영상 설명<textarea name="prompt" rows="4" maxlength="1800" required placeholder="원하는 움직임과 카메라 연출을 설명하세요."></textarea></label><label>참조 이미지가 있는 씬<select name="sceneId">' + options + '</select></label><button class="button button-primary" type="submit">▶ 영상 생성 요청</button></form><div id="media-video-result"></div></section></div>' +
-    '<section class="panel media-library"><h2>프로젝트 미디어 보관함</h2>' + (assets.length ? assets.map((asset) => asset.dataUrl ? '<article><img style="max-width:180px" src="' + asset.dataUrl + '" alt="프로젝트 이미지"><p>' + escapeHtml(asset.name || '이미지') + '</p></article>' : '').join('') : '<p>저장된 미디어가 없습니다.</p>') + '</section>';
+  return pageHeader('MEDIA GENERATION LAB', '미디어 생성', '연결 상태를 확인하고 이미지와 영상을 제작하세요.', '<button class="button button-quiet button-small" data-page="agent">AI 대화로 제작하기 ↗</button>') +
+    '<section class="panel media-provider-summary"><div><span class="eyebrow">MODEL CONNECTION</span><h2>생성 모델 연결 상태</h2><p>이미지는 Cloudflare Workers AI의 FLUX Schnell, 영상은 Lightricks LTX-2.3 Fast 모델을 사용합니다.</p></div><div class="media-provider-badges"><span class="badge ${mediaProviders.image?'badge-ready':'badge-blocked'}">이미지 ${mediaProviders.image?'사용 가능':'연결 확인 필요'}</span><span class="badge ${mediaProviders.video?'badge-ready':'badge-blocked'}">영상 ${mediaProviders.video?'사용 가능':'연결 확인 필요'}</span><button class="button button-quiet button-small" data-action="refresh-provider-status">연결 상태 확인</button></div><small>LTX-2.3은 공개 가중치 모델이며 별도 모델 라이선스가 적용됩니다. fal.ai 호스팅 사용량에 따라 비용이 발생할 수 있습니다.</small></section>' +
+    '<div class="media-generation-grid"><section class="panel media-generation-card"><h2>이미지 만들기 <small>FLUX Schnell</small></h2><form id="media-image-form"><label>장면 설명<textarea name="prompt" rows="4" maxlength="1800" required placeholder="원하는 이미지 장면과 화풍을 설명하세요."></textarea></label><label>연결할 씬<select name="sceneId">' + options + '</select></label><button class="button button-primary" type="submit">✦ 이미지 생성 요청</button></form><div id="media-image-result"></div></section>' +
+    '<section class="panel media-generation-card"><h2>동영상 만들기 <small>LTX-2.3 Fast</small></h2><form id="media-video-form"><label>영상 설명<textarea name="prompt" rows="4" maxlength="1800" required placeholder="원하는 움직임과 카메라 연출을 설명하세요."></textarea></label><label>참조 이미지가 있는 씬<select name="sceneId">' + options + '</select></label><button class="button button-primary" type="submit">▶ 영상 생성 요청</button></form><div id="media-video-result"></div></section></div>' +
+    '<section class="panel media-library"><h2>프로젝트 미디어 보관함</h2><div class="media-asset-grid">' + (assets.length ? assets.map((asset) => asset.dataUrl ? '<article><img src="' + asset.dataUrl + '" alt="프로젝트 이미지"><b>' + escapeHtml(asset.name || '이미지') + '</b><small>' + escapeHtml(asset.source || 'project') + '</small></article>' : '').join('') : '<p>저장된 미디어가 없습니다.</p>') + '</div></section>';
 }
 function renderSettings() {
   return `${pageHeader('PROVIDERS & STORAGE', '연결 설정', 'API 키는 서버 비밀 값으로만 관리합니다. 브라우저 코드에 넣지 마세요.', '')}<div class="settings-grid"><section class="panel settings-panel"><span class="eyebrow">AI PROVIDERS</span><h2>AI 연결 상태</h2>
   <div class="provider-row"><span class="provider-dot"></span><span><b>대화형 AI · Workers AI</b><small>@cf/meta/llama-3.1-8b-instruct · Cloudflare AI 바인딩</small></span><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? '확인됨' : '확인 필요'}</span></div>
   <div class="provider-row"><span class="provider-dot"></span><span><b>이미지 생성 · FLUX Schnell</b><small>Cloudflare Workers AI</small></span><span class="badge ${mediaProviders.image ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.image ? '연결됨' : '미연결'}</span></div>
-  <div class="provider-row"><span class="provider-dot"></span><span><b>영상 생성 · LTX Video</b><small>fal.ai Queue API</small></span><span class="badge ${mediaProviders.video ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.video ? '연결됨' : 'Secret 필요'}</span></div>
+  <div class="provider-row"><span class="provider-dot"></span><span><b>영상 생성 · LTX-2.3 Fast</b><small>fal.ai Queue API · 공개 가중치 모델</small></span><span class="badge ${mediaProviders.video ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.video ? '연결됨' : 'Secret 필요'}</span></div>
   <div class="provider-row"><span class="provider-dot"></span><span><b>음성 합성</b><small>캐릭터 음성 · 내레이션</small></span><span class="badge badge-blocked">후속 구현</span></div></section>
   <section class="panel settings-panel"><span class="eyebrow">LOCAL-FIRST STORAGE</span><h2>데이터 및 오프라인</h2><div class="storage-info"><div><span>프로젝트 저장소</span><b>IndexedDB · 이 브라우저</b></div><div><span>클라우드 동기화</span><b>미구현</b></div><div><span>이미지 결과</span><b>브라우저 로컬</b></div><div><span>영상 결과</span><b>Provider 결과 URL</b></div></div><p class="helper-note">프로젝트 백업은 프로젝트 탭의 JSON 내보내기를 이용하세요. 브라우저 데이터 삭제 전 백업을 권장합니다.</p><div class="setting-actions"><button class="button button-quiet" data-action="export-all">⇩ 전체 프로젝트 백업</button><button class="button button-quiet" data-action="import">⇧ 백업 가져오기</button></div></section></div>
   <section class="panel account-legal"><span class="eyebrow">LEGAL & ACCOUNT</span><h2>계정 및 서비스 문서</h2><div class="setting-actions"><button class="button button-quiet" data-page="account">프로필 · 계정 설정</button><a class="button button-quiet" href="./terms.html">서비스 이용약관 ↗</a><a class="button button-quiet" href="./privacy.html">개인정보 처리방침 ↗</a></div><p class="helper-note">계정 인증은 아직 연결되지 않았습니다. 현재 프로필은 이 브라우저에만 저장됩니다. 약관과 개인정보 처리방침은 운영자 정보 및 실제 운영 정책 확인 후 확정해야 하는 초안입니다.</p></section><section class="panel roadmap"><span class="eyebrow">IMPLEMENTATION STATUS</span><h2>현재 구현 범위</h2><div class="roadmap-grid"><span><i class="roadmap-done">✓</i>프로젝트 · 대본 · 캐릭터 관리</span><span><i class="roadmap-done">✓</i>로컬 저장 · JSON 백업</span><span><i class="roadmap-done">✓</i>대화형 AI API 기초</span><span><i class="roadmap-done">✓</i>FLUX 이미지 생성 API</span><span><i class="roadmap-done">✓</i>LTX Video 비동기 작업 API</span><span><i class="roadmap-next">6</i>타임라인 · 모션 · 음성 · 클라우드 미디어 보관</span></div></section>`;
@@ -363,6 +364,17 @@ async function requestSceneVideo(form) {
     const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<p>작업이 접수됐어요. ID: ' + escapeHtml(result.requestId) + '</p><p class="muted">상태: ' + escapeHtml(result.status) + '</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
     mediaProviders.video = true; toast('영상 생성 작업을 접수했어요. 완료까지 시간이 걸릴 수 있어요.');
   } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = false; button.textContent = '▶ 영상 생성 요청'; } }
+}
+
+async function refreshProviderStatus() {
+  try {
+    const response = await fetch('/api/health');
+    const health = await response.json();
+    if (!response.ok) throw new Error(health.error || '연결 상태를 확인하지 못했습니다.');
+    mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) };
+    if (currentPage === 'media' || currentPage === 'settings') render();
+    toast('모델 연결 상태를 갱신했어요.');
+  } catch (error) { toast(error.message, 'error'); }
 }
 
 async function checkSceneVideo() {
@@ -550,6 +562,7 @@ app.addEventListener('click', async (event) => {
   if (action === 'delete-task') {
     const project = activeProject(); project.tasks = (project.tasks || []).filter((task) => task.id !== button.dataset.id); scheduleSave(); render(); toast('작업을 삭제했어요.');
   }
+  if (action === 'refresh-provider-status') { refreshProviderStatus(); return; }
   if (action === 'check-video') { checkSceneVideo(); return; }
   if (action === 'retry-task') {
     const task = activeProject()?.tasks?.find((item) => item.id === button.dataset.id);
