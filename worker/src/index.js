@@ -59,9 +59,13 @@ export default {
       let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
       const prompt = String(body.prompt || "").trim();
       if (!prompt || prompt.length > 1800) return json({ error: "영상 프롬프트는 1~1800자여야 합니다." }, 400, headers);
-      const model = String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video").replace(/[^a-zA-Z0-9/_-]/g, "");
+      const imageData = typeof body.imageData === "string" ? body.imageData : "";
+      if (imageData && (!imageData.startsWith("data:image/") || imageData.length > 12000000)) return json({ error: "참조 이미지는 이미지 Data URI 형식이며 9MB 이하여야 합니다." }, 400, headers);
+      const model = imageData ? String(env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video");
       try {
-        const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify({ prompt: prompt, num_inference_steps: 30, guidance_scale: 3, enable_safety_checker: true }), signal: AbortSignal.timeout(30000) });
+        const input = { prompt: prompt, num_inference_steps: 30, guidance_scale: 3, enable_safety_checker: true };
+        if (imageData) input.image_url = imageData;
+        const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(30000) });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) return json({ error: "영상 생성 요청이 거절되었습니다.", detail: data.detail || data.message || response.statusText }, response.status, headers);
         if (!data.request_id) return json({ error: "영상 Provider가 작업 ID를 반환하지 않았습니다." }, 502, headers);
@@ -73,7 +77,8 @@ export default {
     if (videoMatch && request.method === "GET") {
       if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다." }, 403, headers);
       if (!env.FAL_KEY) return json({ error: "FAL_KEY가 설정되지 않았습니다." }, 503, headers);
-      const model = String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video").replace(/[^a-zA-Z0-9/_-]/g, "");
+      const mode = url.searchParams.get("mode") === "image" ? "image" : "text";
+      const model = String(mode === "image" ? (env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : (env.FAL_VIDEO_MODEL || "fal-ai/ltx-video")).replace(/[^a-zA-Z0-9/_-]/g, "");
       const requestId = videoMatch[1];
       try {
         const base = "https://queue.fal.run/" + model + "/requests/" + requestId;
