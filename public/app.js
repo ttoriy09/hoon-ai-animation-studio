@@ -22,33 +22,6 @@ let activeVideoJob = null;
 let lastGeneratedImage = null;
 let saveTimer;
 
-const seedProjects = () => {
-  const projectId = id();
-  return [{
-    id: projectId,
-    title: '별빛을 배달하는 토끼',
-    description: '달빛 우체국의 신입 배달부 볼리가 길을 잃은 별들을 집으로 데려다주는 따뜻한 모험.',
-    genre: '판타지 · 어드벤처',
-    runtime: 24,
-    ratio: '16:9',
-    style: '따뜻한 2D 애니메이션',
-    updatedAt: now(),
-    scenes: [
-      { id: id(), title: '달빛 우체국', location: '구름마을 우체국', mood: '설렘', description: '볼리가 첫 번째 별빛 소포를 건네받는다.', dialogue: '오늘은 내가 별을 배달하는 날이야!', camera: '와이드 샷에서 미디엄 샷으로 천천히 줌인', imagePrompt: '포근한 밤하늘, 둥근 우체국, 작은 토끼 배달부', status: 'planning' },
-      { id: id(), title: '길 잃은 작은 별', location: '은하수 언덕', mood: '신비로움', description: '언덕 위에서 길을 잃고 울고 있는 작은 별을 발견한다.', dialogue: '', camera: '별을 따라 부드럽게 패닝', imagePrompt: '', status: 'planning' }
-    ],
-    characters: [
-      { id: id(), name: '볼리', age: '어린 토끼', personality: '호기심 많고 다정함', appearance: '크림색 털, 긴 귀, 파란 배달 가방', voice: '밝고 부드러운 목소리', notes: '항상 파란 별 브로치를 착용' },
-      { id: id(), name: '꼬마별', age: '어린 별', personality: '수줍지만 용감함', appearance: '작고 노란빛이 나는 별', voice: '맑고 작은 목소리', notes: '' }
-    ],
-    tasks: [
-      { id: id(), title: '1화 스토리 초안 정리', kind: '시나리오', status: 'review', progress: 100, note: '로컬 초안 — 감독 검토 필요', updatedAt: now() },
-      { id: id(), title: '장면 스틸 이미지 생성', kind: '이미지 생성', status: 'blocked', progress: 0, note: '이미지 Provider 연결 필요. 실행되지 않았습니다.', updatedAt: now() },
-      { id: id(), title: '장면 01 카메라 모션 설정', kind: '모션', status: 'queued', progress: 0, note: '브라우저 모션 편집 기능은 개발 예정입니다.', updatedAt: now() }
-    ]
-  }];
-};
-
 const statusLabel = { queued: '대기 중', ready: '실행 준비', running: '처리 중', review: '검토 필요', done: '완료', failed: '실패', blocked: '연결 필요', cancelled: '취소됨' };
 const navItems = [
   ['home', '⌂', '대시보드'], ['projects', '▧', '프로젝트'], ['story', '▤', '대본 · 스토리보드'],
@@ -394,6 +367,8 @@ async function sendChat(message) {
     chat.pop();
     chat.push({ role: 'assistant', text: result.reply || '응답이 비어 있습니다.', provider: result.provider || 'none' });
   } catch (error) {
+    agentApiStatus = 'offline';
+    agentApiProvider = 'none';
     chat.pop();
     const reply = `AI 응답 생성에 실패했습니다.\\n${error.message}\\n\\n연결 상태를 다시 확인하거나 잠시 후 재시도해 주세요.`;
     chat.push({ role: 'assistant', text: reply, provider: 'error' });
