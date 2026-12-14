@@ -57,11 +57,21 @@ export default {
           aiProbeError = String(error?.message || error || "모델 연결 확인 실패").slice(0, 300);
         }
       }
+      const configuredVideoModel = String(env.FAL_VIDEO_MODEL || "").trim();
+      const configuredImageVideoModel = String(env.FAL_IMAGE_TO_VIDEO_MODEL || "").trim();
+      const videoModel = !configuredVideoModel || configuredVideoModel === "fal-ai/ltx-video"
+        ? "fal-ai/ltx-2.3/text-to-video/fast" : configuredVideoModel;
+      const imageVideoModel = !configuredImageVideoModel || configuredImageVideoModel === "fal-ai/ltx-video/image-to-video"
+        ? "fal-ai/ltx-2.3/image-to-video/fast" : configuredImageVideoModel;
       return json({
         ok: true,
         service: "hoon-agent-api",
         agent: "session-orchestrator",
         model,
+        imageModel: String(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell"),
+        videoModel,
+        imageVideoModel,
+        mediaEnabled: env.MEDIA_GENERATION_ENABLED === "true",
         probe: url.searchParams.get("probe") === "1",
         aiProbeError,
         providers: {
@@ -96,9 +106,13 @@ export default {
       if (!prompt || prompt.length > 1800) return json({ error: "영상 프롬프트는 1~1800자여야 합니다." }, 400, headers);
       const imageData = typeof body.imageData === "string" ? body.imageData : "";
       if (imageData && (!imageData.startsWith("data:image/") || imageData.length > 12000000)) return json({ error: "참조 이미지는 이미지 Data URI 형식이며 9MB 이하여야 합니다." }, 400, headers);
-      const model = imageData ? String(env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video");
+      const configuredVideoModel = String(env.FAL_VIDEO_MODEL || "").trim();
+      const configuredImageVideoModel = String(env.FAL_IMAGE_TO_VIDEO_MODEL || "").trim();
+      const model = imageData
+        ? (!configuredImageVideoModel || configuredImageVideoModel === "fal-ai/ltx-video/image-to-video" ? "fal-ai/ltx-2.3/image-to-video/fast" : configuredImageVideoModel)
+        : (!configuredVideoModel || configuredVideoModel === "fal-ai/ltx-video" ? "fal-ai/ltx-2.3/text-to-video/fast" : configuredVideoModel);
       try {
-        const input = { prompt: prompt, num_inference_steps: 30, guidance_scale: 3, enable_safety_checker: true };
+        const input = { prompt, duration: "6", resolution: "1080p", aspect_ratio: "16:9", fps: 25, generate_audio: true, enable_safety_checker: true };
         if (imageData) input.image_url = imageData;
         const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(30000) });
         const data = await response.json().catch(() => ({}));
@@ -113,7 +127,11 @@ export default {
       if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다." }, 403, headers);
       if (!env.FAL_KEY) return json({ error: "FAL_KEY가 설정되지 않았습니다." }, 503, headers);
       const mode = url.searchParams.get("mode") === "image" ? "image" : "text";
-      const model = String(mode === "image" ? (env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : (env.FAL_VIDEO_MODEL || "fal-ai/ltx-video")).replace(/[^a-zA-Z0-9/_-]/g, "");
+      const configuredVideoModel = String(env.FAL_VIDEO_MODEL || "").trim();
+      const configuredImageVideoModel = String(env.FAL_IMAGE_TO_VIDEO_MODEL || "").trim();
+      const model = String(mode === "image"
+        ? (!configuredImageVideoModel || configuredImageVideoModel === "fal-ai/ltx-video/image-to-video" ? "fal-ai/ltx-2.3/image-to-video/fast" : configuredImageVideoModel)
+        : (!configuredVideoModel || configuredVideoModel === "fal-ai/ltx-video" ? "fal-ai/ltx-2.3/text-to-video/fast" : configuredVideoModel)).replace(/[^a-zA-Z0-9/_-]/g, "");
       const requestId = videoMatch[1];
       try {
         const base = "https://queue.fal.run/" + model + "/requests/" + requestId;
