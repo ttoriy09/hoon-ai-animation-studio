@@ -9,7 +9,9 @@ const formatDate = (value) => new Intl.DateTimeFormat('ko-KR', { month: 'short',
 let projects = [];
 let activeProjectId = localStorage.getItem('hoon-active-project');
 let currentPage = 'home';
-let chat = [{ role: 'assistant', text: '안녕하세요. 현재 이 기기는 오프라인 제작 공간입니다. 프로젝트·장면·작업 목록은 로컬에서 관리할 수 있고, AI 모델은 아직 연결되지 않았어요.' }];
+let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
+let agentApiStatus = 'checking';
+let agentApiProvider = '확인 중';
 let saveTimer;
 
 const seedProjects = () => {
@@ -130,9 +132,17 @@ function renderQueue(project) {
   return `${pageHeader('WORKFLOW QUEUE', '작업 큐', '로컬 작업과 AI Provider 연결이 필요한 작업을 구분해 확인하세요.', '<button class="button button-primary" data-action="add-task">＋ 작업 등록</button>')}<div class="queue-summary"><span class="badge badge-queued">대기 ${tasks.filter((task) => ['queued', 'ready'].includes(task.status)).length}</span><span class="badge badge-review">검토 ${tasks.filter((task) => task.status === 'review').length}</span><span class="badge badge-blocked">연결 필요 ${tasks.filter((task) => task.status === 'blocked').length}</span><span class="queue-note">작업 등록은 가능하지만 AI 생성은 Provider 연결 전 실행되지 않습니다.</span></div><div class="queue-list">${tasks.map((task) => `<article class="queue-card"><div class="queue-card-top"><span class="task-icon large">${task.kind === '이미지 생성' ? '▧' : task.kind === '시나리오' ? '▤' : '✳'}</span><span class="queue-card-title"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · 등록 ${formatDate(task.updatedAt || now())}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span><button class="icon-button danger-icon" data-action="delete-task" data-id="${escapeHtml(task.id)}" aria-label="작업 삭제">×</button></div><p>${escapeHtml(task.note || '작업 설명 없음')}</p>${task.progress ? `<div class="progress-track"><i style="width:${Math.min(100, task.progress)}%"></i></div>` : ''}<div class="queue-card-bottom"><small>진행률 ${task.progress || 0}% · ${task.status === 'blocked' ? '실행되지 않음' : '로컬 작업 항목'}</small><div>${task.status === 'blocked' || task.status === 'failed' ? `<button class="button button-quiet button-small" data-action="retry-task" data-id="${escapeHtml(task.id)}">다시 확인</button>` : ''}<select class="status-select" data-task-status="${escapeHtml(task.id)}" aria-label="작업 상태"><option value="queued" ${task.status === 'queued' ? 'selected' : ''}>대기 중</option><option value="ready" ${task.status === 'ready' ? 'selected' : ''}>실행 준비</option><option value="review" ${task.status === 'review' ? 'selected' : ''}>검토 필요</option><option value="done" ${task.status === 'done' ? 'selected' : ''}>완료</option><option value="cancelled" ${task.status === 'cancelled' ? 'selected' : ''}>취소됨</option><option value="blocked" ${task.status === 'blocked' ? 'selected' : ''}>연결 필요</option></select></div></div></article>`).join('') || '<div class="empty-inline">등록된 작업이 없습니다.</div>'}</div>`;
 }
 function renderAgent(project) {
-  const messages = chat.map((message) => `<div class="chat-message ${message.role}"><span class="chat-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div><small>${message.role === 'assistant' ? 'HOON 로컬 도우미' : '감독'}</small><p>${escapeHtml(message.text).replace(/\n/g, '<br>')}</p></div></div>`).join('');
-  return `${pageHeader('AI AGENT WORKSPACE', 'AI 에이전트', '프로젝트를 참고하는 대화형 제작 도우미 공간입니다.', '')}<div class="agent-status-banner"><span class="agent-emblem">✳</span><div><b>대화형 AI Provider 미연결</b><p>현재 모델 호출, 도구 실행 및 이미지·영상 생성은 사용할 수 없습니다. 아래 입력창은 로컬 프로젝트 명령만 처리하며, 그 외 요청은 실행되지 않았다고 안내합니다.</p></div><span class="badge badge-blocked">실행 불가</span></div><div class="chat-panel"><div class="chat-context"><span>현재 프로젝트</span><b>${escapeHtml(project?.title || '선택된 프로젝트 없음')}</b><span class="badge badge-local">로컬 데이터만 참조</span></div><div class="chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="chat-form"><div class="chat-suggestions"><button type="button" data-command="프로젝트 목록">프로젝트 목록</button><button type="button" data-command="장면 추가">현재 프로젝트에 장면 추가</button><button type="button" data-command="작업 목록">작업 목록 확인</button></div><div class="chat-input-wrap"><textarea name="message" rows="1" placeholder="예: 장면 추가 · 작업 목록" aria-label="로컬 명령 입력"></textarea><button type="submit" class="send-button" aria-label="보내기">↑</button></div><small>로컬 명령만 작동합니다. 클라우드 AI 응답은 생성되지 않아요.</small></form></div>`;
+  const providerLabel = { external: '외부 AI', 'cloudflare-workers-ai': 'Cloudflare Workers AI', none: 'AI 미연결', error: '요청 실패' };
+  const statusTitle = agentApiStatus === 'online' ? '에이전트 API 연결됨' : agentApiStatus === 'checking' ? '에이전트 API 확인 중' : '에이전트 API 미연결';
+  const statusDescription = agentApiStatus === 'online'
+    ? '프로젝트별 대화 세션을 Cloudflare에서 관리합니다. 실제 모델 사용 여부는 각 답변의 Provider 표시를 확인하세요.'
+    : agentApiStatus === 'checking'
+      ? 'Cloudflare 에이전트 API 연결 상태를 확인하고 있습니다.'
+      : 'API가 아직 배포되지 않았거나 현재 접속할 수 없습니다. 로컬 명령은 계속 사용할 수 있습니다.';
+  const messages = chat.map((message) => `<div class="chat-message ${message.role}"><span class="chat-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div><small>${message.role === 'assistant' ? (message.provider ? (providerLabel[message.provider] || 'HOON AI 에이전트') : 'HOON AI 에이전트') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></div>`).join('');
+  return `${pageHeader('AI AGENT WORKSPACE', 'AI 에이전트', '프로젝트 맥락을 참고해 기획과 대본 작업을 돕는 제작 에이전트입니다.', '')}<div class="agent-status-banner"><span class="agent-emblem">✳</span><div><b>${statusTitle}</b><p>${statusDescription}</p></div><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? 'API 연결' : agentApiStatus === 'checking' ? '확인 중' : '로컬 모드'}</span></div><div class="chat-panel"><div class="chat-context"><span>현재 프로젝트</span><b>${escapeHtml(project?.title || '선택된 프로젝트 없음')}</b><span class="badge badge-local">프로젝트 정보 일부 전달</span></div><div class="chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="chat-form"><div class="chat-suggestions"><button type="button" data-command="프로젝트 목록">프로젝트 목록</button><button type="button" data-command="장면 추가">현재 프로젝트에 장면 추가</button><button type="button" data-command="작업 목록">작업 목록 확인</button></div><div class="chat-input-wrap"><textarea name="message" rows="1" placeholder="예: 첫 장면의 대본과 연출을 기획해 줘." aria-label="에이전트에게 메시지 입력"></textarea><button type="submit" class="send-button" aria-label="보내기">↑</button></div><small>대화는 프로젝트별 세션에 저장됩니다. 이미지·영상 생성 및 파일 수정 도구는 아직 연결되지 않았습니다.</small></form></div>`;
 }
+
 function renderSettings() {
   return `${pageHeader('PROVIDERS & STORAGE', '연결 설정', '외부 서비스 연결 상태와 현재 데이터 저장 방식을 확인하세요.', '')}<div class="settings-grid"><section class="panel settings-panel"><span class="eyebrow">AI PROVIDERS</span><h2>AI 연결 상태</h2><p class="muted">API 키를 브라우저에 입력하거나 저장하지 않습니다. 서버 측 Provider를 구현한 뒤 연결할 수 있어요.</p>${[['대화형 AI', '기획 · 대본 생성'], ['이미지 생성', '캐릭터 · 스틸 이미지'], ['영상 생성', '이미지 기반 장면 영상'], ['음성 합성', '캐릭터 음성 · 내레이션'], ['HOON Worker / Ollama', 'PC 렌더링 · 로컬 엔진']].map(([name, detail]) => `<div class="provider-row"><span class="provider-dot"></span><span><b>${name}</b><small>${detail}</small></span><span class="badge badge-blocked">미연결</span></div>`).join('')}</section><section class="panel settings-panel"><span class="eyebrow">LOCAL-FIRST STORAGE</span><h2>데이터 및 오프라인</h2><div class="storage-info"><div><span>프로젝트 저장소</span><b>IndexedDB · 이 브라우저</b></div><div><span>앱 오프라인 캐시</span><b data-pwa-status>확인 중</b></div><div><span>클라우드 동기화</span><b>미구현</b></div><div><span>AI 추론</span><b>Provider 미연결</b></div></div><p class="helper-note">프로젝트 백업은 프로젝트 탭의 JSON 내보내기/가져오기를 이용하세요. 브라우저 데이터 삭제 전 백업을 권장합니다.</p><div class="setting-actions"><button class="button button-quiet" data-action="export-all">⇩ 전체 프로젝트 백업</button><button class="button button-quiet" data-action="import">⇧ 백업 가져오기</button></div></section></div><section class="panel roadmap"><span class="eyebrow">IMPLEMENTATION STATUS</span><h2>현재 구현 범위</h2><div class="roadmap-grid"><span><i class="roadmap-done">✓</i>대시보드 · 프로젝트 생성/관리</span><span><i class="roadmap-done">✓</i>IndexedDB 저장 · JSON 백업</span><span><i class="roadmap-done">✓</i>오프라인 캐시 · 네트워크 표시</span><span><i class="roadmap-done">✓</i>대본 장면 · 캐릭터 메모 · 작업 큐</span><span><i class="roadmap-next">2</i>서버 기반 AI Provider · 도구 실행</span><span><i class="roadmap-next">3</i>미디어 생성 · 모션 · 타임라인 렌더링</span></div></section>`;
 }
@@ -220,13 +230,47 @@ function localCommand(message) {
   if (/^(도움말|help)$/.test(normalized)) return '사용 가능한 로컬 명령: “프로젝트 목록”, “작업 목록”, “장면 추가”. 대본 자동 작성이나 이미지·영상 생성은 AI Provider 미연결로 실행할 수 없습니다.';
   return '이 요청은 로컬 명령 범위를 벗어납니다. 대화형 AI Provider가 연결되지 않아 대본 생성, 분석, 이미지·영상 생성은 실행하지 않았어요. “도움말”을 입력하면 현재 가능한 로컬 명령을 볼 수 있습니다.';
 }
-function sendChat(message) {
-  if (!message.trim()) return;
-  chat.push({ role: 'user', text: message.trim() });
-  const reply = localCommand(message.trim());
-  chat.push({ role: 'assistant', text: reply });
+async function sendChat(message) {
+  const text = String(message || '').trim();
+  if (!text) return;
+  chat.push({ role: 'user', text });
+  chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
   render();
-  document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
+  const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
+  scrollChat();
+  try {
+    const project = activeProject();
+    if (!project) throw new Error('먼저 프로젝트를 선택하거나 새로 만들어 주세요.');
+    const response = await fetch('/api/agent/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        projectId: project.id,
+        message: text,
+        project: {
+          title: project.title,
+          description: project.description,
+          genre: project.genre,
+          style: project.style,
+          scenes: project.scenes || [],
+          characters: project.characters || []
+        }
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `에이전트 API 오류(${response.status})`);
+    agentApiStatus = 'online';
+    agentApiProvider = result.provider || 'none';
+    chat.pop();
+    chat.push({ role: 'assistant', text: result.reply || '응답이 비어 있습니다.', provider: result.provider || 'none' });
+  } catch (error) {
+    chat.pop();
+    const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
+    const reply = isLocalCommand ? localCommand(text) : `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
+    chat.push({ role: 'assistant', text: reply, provider: isLocalCommand ? 'none' : 'error' });
+  }
+  render();
+  scrollChat();
 }
 
 app.addEventListener('click', async (event) => {
@@ -310,6 +354,7 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
     render();
+    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {
