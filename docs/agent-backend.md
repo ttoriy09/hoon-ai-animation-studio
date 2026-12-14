@@ -62,3 +62,8 @@ npx wrangler secret put FAL_KEY
 Image generation consumes Workers AI usage. Video generation uses a third-party service and may incur charges under the provider's current pricing. A submitted job is not proof that a video has completed; poll until status is `COMPLETED`. Generated image data is stored in the selected browser project only when attached to a scene; there is no R2 asset library yet. Video output is currently returned as a provider URL, not copied into durable storage.
 
 The current MVP has no user authentication or per-user quotas. Do not expose paid generation endpoints publicly without adding authentication, usage limits, and abuse protection.
+
+
+## Media endpoint safety gate
+
+Paid or quota-consuming media endpoints are disabled unless `MEDIA_GENERATION_ENABLED=true`. Before enabling this variable, protect the Worker hostname (including `workers.dev`) with Cloudflare Access and confirm only authorized users can reach it. The current application does not yet implement user accounts or per-user quotas. Do not enable public generation on an unrestricted Worker. Set the variable in the Cloudflare Worker configuration only after the access policy is verified. Store `FAL_KEY` as a Worker secret; never add it to GitHub or browser JavaScript.
