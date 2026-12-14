@@ -383,6 +383,8 @@ async function sendChat(message, attachments = []) {
   }
   try {
     const project = activeProject();
+    const storyboardIntent = /스토리보드.*(?:생성|만들|작성)|(?:씬|장면).*(?:구성|생성|스토리보드로)/i.test(baseText);
+    if (storyboardIntent) { await buildStoryboardFromIdea(baseText, true); return; }
     const mediaIntent = /(?:이미지|그림|포스터|일러스트).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
       if (!project) throw new Error('미디어 생성 결과를 저장할 프로젝트를 먼저 선택해 주세요.');
@@ -440,16 +442,15 @@ async function sendChat(message, attachments = []) {
   scrollChat();
 }
 
-async function buildStoryboardFromIdea(form) {
+async function buildStoryboardFromIdea(form, fromChat = false) {
   const project = activeProject();
   if (!project) return toast('먼저 프로젝트를 만들어 주세요.', 'error');
-  const idea = String(new FormData(form).get('idea') || '').trim();
+  const idea = String(typeof form === 'string' ? form : new FormData(form).get('idea') || '').trim();
   if (!idea) return toast('스토리나 키워드를 입력해 주세요.', 'error');
-  const button = form.querySelector('button[type="submit"]');
+  const button = typeof form === 'string' ? null : form.querySelector('button[type="submit"]');
   if (button) { button.disabled = true; button.textContent = 'AI가 스토리를 분석하고 있어요…'; }
   project.storyIdea = idea; await persist(project);
-  chat.push({ role: 'user', text: '스토리보드 생성 요청: ' + idea });
-  chat.push({ role: 'assistant', text: '스토리와 키워드를 분석하고 씬을 구성하고 있어요…', provider: 'pending' });
+  if (!fromChat) { chat.push({ role: 'user', text: '스토리보드 생성 요청: ' + idea }); chat.push({ role: 'assistant', text: '스토리와 키워드를 분석하고 씬을 구성하고 있어요…', provider: 'pending' }); }
   saveChatThreads();
   try {
     const prompt = '애니메이션 시나리오 작가이자 스토리보드 디렉터로서 사용자의 원안을 존중해 제작 가능한 구성을 만드세요. JSON 객체만 출력하고 코드펜스나 설명은 쓰지 마세요. 스키마: {"synopsis":"시놉시스","characters":[{"name":"이름","age":"연령","personality":"성격","appearance":"외형"}],"scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"행동과 사건 2~3문장","dialogue":"대사","camera":"카메라 연출","imagePrompt":"영문 이미지 프롬프트"}]}. characters 1~5명, scenes 4~6개. 시작-전개-위기-결말 흐름. 사용자 원안: ' + idea;
