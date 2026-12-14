@@ -75,7 +75,8 @@ export default {
       return json(await response.json(), response.status, headers);
     }
 
-    return json({ error: "요청한 API 경로를 찾을 수 없습니다." }, 404, headers);
+    if (url.pathname.startsWith("/api/")) return json({ error: "요청한 API 경로를 찾을 수 없습니다." }, 404, headers);
+    return env.ASSETS.fetch(request);
   }
 };
 
