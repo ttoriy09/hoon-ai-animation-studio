@@ -20,6 +20,8 @@ let activeChatThreadId = localStorage.getItem('hoon-active-chat-thread') || null
 let canvasTab = 'storyboard';
 let showChatHistory = false;
 let showChatCanvas = false;
+let agentWork = null;
+let agentWorkTimer = null;
 let agentApiStatus = 'checking';
 let agentApiProvider = '확인 중';
 let mediaProviders = { image: false, video: false };
@@ -40,6 +42,26 @@ function saveChatThreads() {
   if (current) { current.messages = chat; current.projectId = activeProject()?.id || null; current.updatedAt = now(); }
   localStorage.setItem('hoon-chat-threads', JSON.stringify(chatThreads.slice(0, 60)));
   if (activeChatThreadId) localStorage.setItem('hoon-active-chat-thread', activeChatThreadId);
+}
+function updateAgentWork(stage, progress, detail = '') {
+  agentWork = stage ? { stage, progress: Math.max(0, Math.min(100, Number(progress) || 0)), detail } : null;
+  const host = document.querySelector('#agent-work-progress');
+  if (host) host.innerHTML = agentWork ? agentWorkMarkup() : '';
+}
+function agentWorkMarkup() {
+  if (!agentWork) return '';
+  return `<section class="agent-work-progress" id="agent-work-progress" role="status" aria-live="polite">
+    <div class="agent-work-top"><span class="agent-work-indicator"><i></i> AI 작업 진행 중</span><b>${agentWork.progress}%</b></div>
+    <div class="agent-work-track" role="progressbar" aria-label="AI 작업 단계별 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${agentWork.progress}"><i style="width:${agentWork.progress}%"></i></div>
+    <div class="agent-work-stage"><b>${escapeHtml(agentWork.stage)}</b><small>${escapeHtml(agentWork.detail || '현재 단계가 진행 중입니다.')}</small></div>
+    <small class="agent-work-note">단계 기준 진행 표시 · 모델 내부의 실시간 처리율은 제공되지 않습니다.</small>
+  </section>`;
+}
+function finishAgentWork(detail = '요청한 작업이 완료되었습니다.') {
+  updateAgentWork('완료', 100, detail);
+  const finished = agentWork;
+  clearTimeout(agentWorkTimer);
+  agentWorkTimer = setTimeout(() => { if (agentWork === finished) { updateAgentWork(null); const host = document.querySelector('#agent-work-progress'); if (host) host.remove(); } }, 2400);
 }
 function ensureChatThread() {
   if (!chatThreads.length) {
@@ -195,7 +217,7 @@ function renderAgent(project) {
     </header>
     <section class="chat-main-column">
       <div class="chat-welcome-label"><span class="chat-brand-orb">✦</span><h1>무엇을 만들어 볼까요?</h1><p>${escapeHtml(project?.title || '프로젝트를 선택하지 않았어요')} · 이야기부터 이미지와 영상 제작까지 대화로 진행하세요.</p></div>
-      <div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">아이디어나 키워드를 자유롭게 이야기해 주세요.</div>'}</div>
+      <div id="agent-work-progress-slot">${agentWorkMarkup()}</div><div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">아이디어나 키워드를 자유롭게 이야기해 주세요.</div>'}</div>
       <form id="chat-form" class="agent-chat-composer">
         <div class="chat-composer-attachment-row"><button type="button" class="chat-attach-trigger" data-action="attach-chat-file">＋</button><span>파일 첨부</span><small>텍스트 문서 · 이미지</small></div>
         <div id="chat-pending-files" class="chat-pending-files"></div>
@@ -400,6 +422,8 @@ async function sendChat(message, attachments = []) {
   if (activeThread && activeThread.title === '새 대화') activeThread.title = text.slice(0, 34) || '새 대화';
   chat.push({ role: 'user', text: baseText, attachments: attachments.map((file) => ({ name: file.name, type: file.type, assetId: file.assetId || null })) });
   chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
+  clearTimeout(agentWorkTimer);
+  updateAgentWork('요청 분석', 12, '메시지와 첨부 자료를 확인하고 있습니다.');
   saveChatThreads();
   render();
   const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
@@ -416,26 +440,31 @@ async function sendChat(message, attachments = []) {
   try {
     const project = activeProject();
     const storyboardIntent = /스토리보드.*(?:생성|만들|작성)|(?:씬|장면).*(?:구성|생성|스토리보드로)/i.test(baseText);
-    if (storyboardIntent) { await buildStoryboardFromIdea(baseText, true); return; }
+    if (storyboardIntent) { updateAgentWork('스토리보드 구성', 24, '원안과 프로젝트 정보를 바탕으로 장면 구성을 준비합니다.'); await buildStoryboardFromIdea(baseText, true); return; }
     const mediaIntent = /(?:이미지|그림|포스터|일러스트).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
+      updateAgentWork(mediaIntent === 'image' ? '이미지 생성 요청' : '영상 생성 요청', 32, '프롬프트와 참조 자료를 생성 모델에 전달합니다.');
       if (!project) throw new Error('미디어 생성 결과를 저장할 프로젝트를 먼저 선택해 주세요.');
       if (mediaIntent === 'image') {
         const mediaResponse = await fetch('/api/media/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: baseText.slice(0, 1800) }) });
+        updateAgentWork('이미지 생성 결과 처리', 82, '이미지 응답을 받아 프로젝트 보관함에 저장합니다.');
         const mediaResult = await mediaResponse.json().catch(() => ({}));
         if (!mediaResponse.ok) throw new Error([mediaResult.error, mediaResult.detail].filter(Boolean).join(' · ') || '이미지 생성 요청 실패');
         const dataUrl = 'data:' + (mediaResult.mimeType || 'image/jpeg') + ';base64,' + mediaResult.image;
         project.mediaAssets ||= []; const asset = { id: id(), name: '대화에서 생성한 이미지', type: mediaResult.mimeType || 'image/jpeg', dataUrl, prompt: baseText, createdAt: now(), source: 'generated' }; project.mediaAssets.unshift(asset); await persist(project);
-        chat.pop(); chat.push({ role: 'assistant', text: '이미지를 생성해 프로젝트 미디어 보관함에 저장했어요.', provider: mediaResult.provider || 'cloudflare-workers-ai', mediaAssetId: asset.id }); mediaProviders.image = true; agentApiStatus = 'online'; saveChatThreads(); render(); return;
+        chat.pop(); chat.push({ role: 'assistant', text: '이미지를 생성해 프로젝트 미디어 보관함에 저장했어요.', provider: mediaResult.provider || 'cloudflare-workers-ai', mediaAssetId: asset.id }); mediaProviders.image = true; agentApiStatus = 'online'; finishAgentWork('이미지 생성 및 저장 완료'); saveChatThreads(); render(); return;
       }
       const attachedImage = attachments.find((file) => file.assetId && project.mediaAssets?.some((asset) => asset.id === file.assetId));
       const referenceImage = attachedImage ? project.mediaAssets.find((asset) => asset.id === attachedImage.assetId)?.dataUrl : project.scenes?.find((scene) => scene.generatedImage)?.generatedImage || '';
+      updateAgentWork('영상 생성 작업 접수', 42, 'LTX 영상 모델에 생성 요청을 전달합니다.');
       const mediaResponse = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: baseText.slice(0, 1800), imageData: referenceImage }) });
+      updateAgentWork('영상 작업 상태 확인', 82, '생성 서버의 작업 접수 결과를 확인합니다.');
       const mediaResult = await mediaResponse.json().catch(() => ({}));
       if (!mediaResponse.ok) throw new Error([mediaResult.error, mediaResult.detail].filter(Boolean).join(' · ') || '영상 생성 요청 실패');
       activeVideoJob = { requestId: mediaResult.requestId, status: mediaResult.status, model: mediaResult.model, prompt: baseText, mode: referenceImage ? 'image' : 'text' };
-      chat.pop(); chat.push({ role: 'assistant', text: '영상 생성 작업을 접수했어요. 작업 ID: ' + mediaResult.requestId + '\\n미디어 페이지에서 생성 상태를 확인할 수 있습니다.', provider: 'fal-ltx-video' }); mediaProviders.video = true; agentApiStatus = 'online'; saveChatThreads(); render(); return;
+      chat.pop(); chat.push({ role: 'assistant', text: '영상 생성 작업을 접수했어요. 작업 ID: ' + mediaResult.requestId + '\\n미디어 페이지에서 생성 상태를 확인할 수 있습니다.', provider: 'fal-ltx-video' }); mediaProviders.video = true; agentApiStatus = 'online'; finishAgentWork('영상 생성 서버가 작업을 접수했습니다. 실제 영상 완성은 별도 처리 중입니다.'); saveChatThreads(); render(); return;
     }
+    updateAgentWork('AI 응답 생성', 48, 'AI 모델에 요청을 전달했고 응답을 기다리고 있습니다.');
     const response = await fetch('/api/agent/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -455,6 +484,7 @@ async function sendChat(message, attachments = []) {
         } : null
       })
     });
+    updateAgentWork('응답 검증 및 정리', 86, 'AI 응답을 확인하고 대화 기록에 반영합니다.');
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error([result.error, result.detail].filter(Boolean).join(' · ') || `에이전트 API 오류(${response.status})`);
     if (!result.reply || result.provider === 'none' || result.provider === 'error') throw new Error(result.error || 'AI 모델이 답변을 반환하지 않았습니다.');
@@ -469,6 +499,7 @@ async function sendChat(message, attachments = []) {
     const reply = `AI 응답 생성에 실패했습니다.\\n${error.message}\\n\\n연결 상태를 다시 확인하거나 잠시 후 재시도해 주세요.`;
     chat.push({ role: 'assistant', text: reply, provider: 'error' });
   }
+  finishAgentWork(chat.at(-1)?.provider === 'error' ? '오류 내용을 확인하고 재시도할 수 있습니다.' : 'AI 응답을 대화에 반영했습니다.');
   saveChatThreads();
   render();
   scrollChat();
@@ -479,6 +510,8 @@ async function buildStoryboardFromIdea(form, fromChat = false) {
   if (!project) return toast('먼저 프로젝트를 만들어 주세요.', 'error');
   const idea = String(typeof form === 'string' ? form : new FormData(form).get('idea') || '').trim();
   if (!idea) return toast('스토리나 키워드를 입력해 주세요.', 'error');
+  clearTimeout(agentWorkTimer);
+  updateAgentWork('스토리 분석', 18, '원안과 프로젝트 설정을 정리합니다.');
   const button = typeof form === 'string' ? null : form.querySelector('button[type="submit"]');
   if (button) { button.disabled = true; button.textContent = 'AI가 스토리를 분석하고 있어요…'; }
   project.storyIdea = idea; await persist(project);
@@ -486,7 +519,9 @@ async function buildStoryboardFromIdea(form, fromChat = false) {
   saveChatThreads();
   try {
     const prompt = '애니메이션 시나리오 작가이자 스토리보드 디렉터로서 사용자의 원안을 존중해 제작 가능한 구성을 만드세요. JSON 객체만 출력하고 코드펜스나 설명은 쓰지 마세요. 스키마: {"synopsis":"시놉시스","characters":[{"name":"이름","age":"연령","personality":"성격","appearance":"외형"}],"scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"행동과 사건 2~3문장","dialogue":"대사","camera":"카메라 연출","imagePrompt":"영문 이미지 프롬프트"}]}. characters 1~5명, scenes 4~6개. 시작-전개-위기-결말 흐름. 사용자 원안: ' + idea;
+    updateAgentWork('AI 장면 구성 생성', 46, '시놉시스·캐릭터·씬 구성을 생성 모델에 요청했습니다.');
     const response = await fetch('/api/agent/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: 'storyboard-' + project.id, message: prompt, responseFormat: { type: 'json_object' }, reset: true, project: { title: project.title, description: project.description, storyIdea: idea, synopsis: project.synopsis || '', genre: project.genre, style: project.style, scenes: project.scenes || [], characters: project.characters || [] } }) });
+    updateAgentWork('스토리보드 데이터 검증', 78, 'AI 응답에서 장면과 캐릭터 구조를 확인합니다.');
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.reply) throw new Error([result.error, result.detail].filter(Boolean).join(' · ') || 'AI 분석 응답을 받지 못했습니다.');
     const raw = String(result.reply).replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
@@ -499,11 +534,13 @@ async function buildStoryboardFromIdea(form, fromChat = false) {
     project.synopsis = String(data.synopsis || '').slice(0, 3000);
     project.characters = (Array.isArray(data.characters) ? data.characters : []).slice(0, 12).map((character) => ({ id: id(), name: String(character.name || '이름 미정').slice(0,80), age: String(character.age || ''), personality: String(character.personality || ''), appearance: String(character.appearance || ''), voice: '', notes: '' }));
     project.scenes = data.scenes.slice(0, 20).map((scene,index) => ({ id: id(), title: String(scene.title || '장면 ' + (index+1)).slice(0,120), location: String(scene.location || ''), mood: String(scene.mood || ''), description: String(scene.description || ''), dialogue: String(scene.dialogue || ''), camera: String(scene.camera || ''), imagePrompt: String(scene.imagePrompt || ''), status: 'planning' }));
+    updateAgentWork('프로젝트에 결과 저장', 92, '검증한 씬과 캐릭터를 프로젝트에 반영합니다.');
     await persist(project);
     chat.pop();
     chat.push({ role: 'assistant', text: '스토리 분석을 마쳤어요. ' + project.scenes.length + '개 씬과 ' + project.characters.length + '명의 캐릭터를 Canvas에 반영했습니다. 내용을 검토한 뒤 수정할 수 있어요.', provider: result.provider || 'external' });
+    finishAgentWork('스토리보드와 캐릭터 구성을 저장했습니다.');
     saveChatThreads(); canvasTab = 'storyboard'; currentPage = 'agent'; render(); toast('스토리보드와 캐릭터 구성을 프로젝트에 반영했어요.');
-  } catch (error) { chat.pop(); chat.push({ role: 'assistant', text: '스토리보드 생성에 실패했습니다. ' + error.message, provider: 'error' }); saveChatThreads(); render(); toast('스토리보드 생성 실패: ' + error.message, 'error'); }
+  } catch (error) { chat.pop(); chat.push({ role: 'assistant', text: '스토리보드 생성에 실패했습니다. ' + error.message, provider: 'error' }); finishAgentWork('스토리보드 생성에 실패했습니다.'); saveChatThreads(); render(); toast('스토리보드 생성 실패: ' + error.message, 'error'); }
   finally { const current = document.querySelector('#storyboard-form button[type="submit"]'); if (current) { current.disabled = false; current.textContent = '✦ AI로 스토리 분석 및 스토리보드 생성'; } }
 }
 
