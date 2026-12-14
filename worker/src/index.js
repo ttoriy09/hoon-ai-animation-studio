@@ -73,7 +73,7 @@ export default {
       } catch (error) { return json({ error: "영상 생성 요청 중 네트워크 오류가 발생했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
     }
 
-    const videoMatch = url.pathname.match(/^\\/api\\/media\\/video\\/([a-zA-Z0-9_-]{8,160})$/);
+    const videoMatch = url.pathname.startsWith("/api/media/video/") ? url.pathname.slice("/api/media/video/".length).match(/^([a-zA-Z0-9_-]{8,160})$/) : null;
     if (videoMatch && request.method === "GET") {
       if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다." }, 403, headers);
       if (!env.FAL_KEY) return json({ error: "FAL_KEY가 설정되지 않았습니다." }, 503, headers);
