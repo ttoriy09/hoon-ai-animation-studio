@@ -14,7 +14,10 @@ let accountMode = 'login';
 let profile = (() => { try { return JSON.parse(localStorage.getItem('hoon-profile') || '{}'); } catch { return {}; } })();
 let demoSession = localStorage.getItem('hoon-demo-session') === '1';
 let selectedSceneId = null;
-let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
+let chat = [{ role: 'assistant', text: '안녕하세요. 어떤 이야기를 만들고 싶으신가요?' }];
+let chatThreads = (() => { try { return JSON.parse(localStorage.getItem('hoon-chat-threads') || '[]'); } catch { return []; } })();
+let activeChatThreadId = localStorage.getItem('hoon-active-chat-thread') || null;
+let canvasTab = 'storyboard';
 let agentApiStatus = 'checking';
 let agentApiProvider = '확인 중';
 let mediaProviders = { image: false, video: false };
@@ -29,6 +32,33 @@ const navItems = [
 ];
 
 function activeProject() { return projects.find((project) => project.id === activeProjectId) || projects[0]; }
+function saveChatThreads() {
+  const current = chatThreads.find((thread) => thread.id === activeChatThreadId);
+  if (current) { current.messages = chat; current.projectId = activeProject()?.id || null; }
+  localStorage.setItem('hoon-chat-threads', JSON.stringify(chatThreads.slice(0, 60)));
+  if (activeChatThreadId) localStorage.setItem('hoon-active-chat-thread', activeChatThreadId);
+}
+function ensureChatThread() {
+  if (!chatThreads.length) {
+    const thread = { id: id(), title: '새 대화', projectId: activeProject()?.id || null, updatedAt: now(), messages: chat };
+    chatThreads.unshift(thread); activeChatThreadId = thread.id;
+  }
+  let current = chatThreads.find((thread) => thread.id === activeChatThreadId);
+  if (!current) { current = chatThreads[0]; activeChatThreadId = current.id; }
+  chat = Array.isArray(current.messages) ? current.messages : [];
+  if (!chat.length) chat = [{ role: 'assistant', text: '안녕하세요. 어떤 이야기를 만들고 싶으신가요?' }];
+  saveChatThreads();
+}
+function createChatThread() {
+  const thread = { id: id(), title: '새 대화', projectId: activeProject()?.id || null, updatedAt: now(), messages: [{ role: 'assistant', text: '새 대화를 시작했어요. 만들고 싶은 이야기를 알려주세요.' }] };
+  chatThreads.unshift(thread); activeChatThreadId = thread.id; chat = thread.messages; saveChatThreads(); currentPage = 'agent'; render();
+}
+function openChatThread(threadId) {
+  const thread = chatThreads.find((item) => item.id === threadId);
+  if (!thread) return;
+  activeChatThreadId = thread.id; chat = Array.isArray(thread.messages) ? thread.messages : [];
+  localStorage.setItem('hoon-active-chat-thread', activeChatThreadId); currentPage = 'agent'; render();
+}
 function setSaved(message = '모든 변경사항이 기기에 저장됩니다') {
   const element = document.querySelector('[data-save-state]');
   if (element) element.textContent = message;
@@ -82,6 +112,13 @@ function renderIntro() {
       <section class="intro-hero"><div class="intro-copy"><span class="intro-overline"><i></i> YOUR AI FILM CREW IS READY</span><h1>이제, 시네마틱 영상과<br>단편 영화는<br><em>AI 에이전트에게 맡기세요.</em></h1><p>창작의 부담에서 벗어나세요.<br>아이디어를 들려주면 에이전트와 함께 기획하고, 장면을 구성하고, 제작 과정을 관리할 수 있습니다.</p><div class="intro-actions"><button class="button button-primary intro-start" data-action="enter-studio">나만의 스튜디오 시작하기 <span>→</span></button><span class="intro-caption">IDEA IN. STORY OUT. YOUR VISION.</span></div></div>
       <div class="intro-art" aria-hidden="true"><div class="intro-glow"></div><div class="intro-film-ring film-ring-one"></div><div class="intro-film-ring film-ring-two"></div><div class="intro-film-core"><span>✦</span><b>HOON AI</b><small>CREATIVE DIRECTOR</small></div><div class="intro-float intro-float-a">✧ <b>STORY</b><small>아이디어를 이야기로</small></div><div class="intro-float intro-float-b">▣ <b>SCENES</b><small>장면과 스토리보드</small></div><div class="intro-float intro-float-c">▶ <b>MOTION</b><small>이미지와 영상 워크플로</small></div></div></section>
       <section class="intro-benefits"><article><span>01</span><b>기획부터 한곳에서</b><small>프로젝트와 스토리를 체계적으로 정리</small></article><article><span>02</span><b>에이전트와 협업</b><small>대화로 다음 제작 단계를 구상</small></article><article><span>03</span><b>제작 흐름을 한눈에</b><small>장면, 미디어, 작업 상태를 통합 관리</small></article></section>
+      <section class="intro-faq"><div class="intro-faq-heading"><span class="eyebrow">HELP CENTER</span><h2>자주 묻는 질문</h2><p>HOON AI Animation Studio를 처음 이용할 때 궁금한 점을 확인하세요.</p></div><div class="intro-faq-list">
+        <details><summary>HOON AI Animation Studio는 어떤 서비스인가요?</summary><p>아이디어를 프로젝트로 정리하고, AI 에이전트와 대본·스토리보드·캐릭터·미디어 제작 과정을 관리하는 창작 워크스페이스입니다.</p></details>
+        <details><summary>프로젝트와 대화는 어디에 저장되나요?</summary><p>현재 프로젝트 데이터는 사용 중인 브라우저의 로컬 저장소에 보관됩니다. 채팅 목록도 이 기기의 브라우저에 저장되며, 다른 기기와 자동 동기화되지는 않습니다.</p></details>
+        <details><summary>AI가 스토리보드를 자동으로 만들 수 있나요?</summary><p>프로젝트에 스토리나 키워드를 입력하면 AI가 장면과 캐릭터 구성을 분석해 스토리보드 초안을 만들도록 설계되어 있습니다. 생성된 초안은 직접 검토하고 수정할 수 있습니다.</p></details>
+        <details><summary>이미지와 동영상도 실제로 생성되나요?</summary><p>가능합니다. 다만 이미지 모델 활성화와 영상 Provider 계정·서버 비밀 키 등 외부 연결이 완료되어야 합니다. 제공자 사용료가 발생할 수 있습니다.</p></details>
+        <details><summary>체험 회원가입은 실제 계정인가요?</summary><p>현재 체험 프로필은 브라우저에 저장되는 로컬 데모입니다. 이메일·비밀번호 기반의 실제 계정이나 기기 간 로그인은 아직 제공하지 않습니다.</p></details>
+      </div></section>
       <section class="intro-process"><div><span class="eyebrow">SIMPLE CREATIVE FLOW</span><h2>아이디어에서 작품까지, 한 단계씩.</h2></div><div class="intro-process-grid"><article><b>1. 이야기 들려주기</b><small>자연어로 아이디어와 원하는 분위기를 설명하세요.</small></article><article><b>2. 에이전트와 구체화</b><small>시놉시스, 캐릭터, 장면 구성을 함께 다듬으세요.</small></article><article><b>3. 직접 검토하고 제작</b><small>결과를 확인하고 필요한 부분을 수정하며 진행하세요.</small></article></div><p class="intro-disclosure">AI 기능은 연결된 모델과 제공자 상태에 따라 달라집니다. 미디어 생성·클라우드 동기화 등 일부 기능은 별도 연결이 필요합니다.</p></section><footer class="intro-footer"><span>HOON AI ANIMATION STUDIO · <a href="./terms.html">이용약관</a> · <a href="./privacy.html">개인정보 처리방침</a></span><span>YOUR STORY DESERVES A STUDIO.</span></footer>
     </main>`;
 }
@@ -91,7 +128,7 @@ function render() {
   const navButton = ([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`;
   const nav = `<div class="nav-group-label">WORKSPACE</div>${navItems.slice(0,2).map(navButton).join('')}<div class="nav-group-label tools-label">PRODUCTION TOOLS</div>${navItems.slice(2).map(navButton).join('')}`;
   const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'media' ? renderMedia(project) : currentPage === 'agent' ? renderAgent(project) : currentPage === 'account' ? renderAccount() : renderSettings();
-  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#home" data-page="home"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>ANIMATION STUDIO</small></span></a><div class="workspace-label">MY STUDIO</div><div class="project-switcher"><span class="switcher-dot"></span><span><b>${escapeHtml(project?.title || '프로젝트 선택')}</b><small>로컬 프로젝트</small></span><button aria-label="프로젝트 목록" data-page="projects">⌄</button></div><nav>${nav}</nav><div class="sidebar-bottom"><div class="offline-card"><span class="offline-light"></span><span><b>오프라인 우선 모드</b><small>프로젝트는 이 기기에 저장돼요</small></span></div><button class="profile profile-button" data-page="account"><span class="avatar">${escapeHtml((profile.displayName || '감독').slice(0,1))}</span><span><b>${escapeHtml(profile.displayName || '감독 워크스페이스')}</b><small>프로필 및 계정 설정</small></span><span class="more">↗</span></button></div></aside><main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>HOON Studio</span><span>/</span><b>${(currentPage === 'account' ? '프로필 · 계정' : navItems.find(([key]) => key === currentPage)?.[2]) || '대시보드'}</b></div><div class="top-actions"><span class="connection"><i></i><span data-network>확인 중</span></span><span class="save-status"><i>✓</i><span data-save-state>모든 변경사항이 기기에 저장됩니다</span></span><button class="icon-button account-top-button" data-page="account" title="프로필 및 계정">◉</button><button class="icon-button import-top-button" data-action="import" title="프로젝트 가져오기">⇧</button><button class="button button-primary button-small" data-action="new-project"><span>＋</span> 새 프로젝트</button></div></header><div class="page-content">${content}</div><footer class="footer-note"><span>HOON Studio · 로컬 제작 공간</span><span>AI 생성 · 미연결 <b>실제 모델 실행 없음</b></span></footer></main></div><input id="import-file" type="file" accept="application/json,.json" hidden /><div id="toast" role="status" class="toast"></div><dialog id="project-dialog" class="modal"><form id="project-form"><div class="modal-heading"><span class="eyebrow">새로운 시작</span><button type="button" class="icon-button" data-action="close-modal">×</button></div><h2>새 프로젝트 만들기</h2><p class="muted">프로젝트 정보는 이 기기에 저장되며 오프라인에서도 수정할 수 있어요.</p><label>작품 제목<input name="title" required maxlength="80" placeholder="예: 별빛을 배달하는 토끼" /></label><label>한 줄 소개<textarea name="description" rows="3" placeholder="어떤 이야기를 만들고 싶나요?"></textarea></label><div class="form-row"><label>장르<input name="genre" placeholder="판타지 · 어드벤처" /></label><label>러닝타임(분)<input name="runtime" type="number" min="1" value="10" /></label></div><label>화면 비율<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>2.39:1</option></select></label><div class="modal-actions"><button type="button" class="button button-quiet" data-action="close-modal">취소</button><button class="button button-primary" type="submit">프로젝트 만들기 <span>→</span></button></div></form></dialog>`;
+  app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#home" data-page="home"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>ANIMATION STUDIO</small></span></a><div class="workspace-label">MY STUDIO</div><div class="project-switcher"><span class="switcher-dot"></span><span><b>${escapeHtml(project?.title || '프로젝트 선택')}</b><small>로컬 프로젝트</small></span><button aria-label="프로젝트 목록" data-page="projects">⌄</button></div><nav>${nav}</nav><div class="sidebar-bottom"><div class="offline-card"><span class="offline-light"></span><span><b>오프라인 우선 모드</b><small>프로젝트는 이 기기에 저장돼요</small></span></div><button class="profile profile-button" data-page="account"><span class="avatar">${escapeHtml((profile.displayName || '감독').slice(0,1))}</span><span><b>${escapeHtml(profile.displayName || '감독 워크스페이스')}</b><small>프로필 및 계정 설정</small></span><span class="more">↗</span></button></div></aside><main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>HOON Studio</span><span>/</span><b>${(currentPage === 'account' ? '프로필 · 계정' : navItems.find(([key]) => key === currentPage)?.[2]) || '대시보드'}</b></div><div class="top-actions"><span class="connection"><i></i><span data-network>확인 중</span></span><span class="save-status"><i>✓</i><span data-save-state>모든 변경사항이 기기에 저장됩니다</span></span><button class="icon-button account-top-button" data-page="account" title="프로필 및 계정">◉</button><button class="icon-button import-top-button" data-action="import" title="프로젝트 가져오기">⇧</button><button class="button button-primary button-small" data-action="new-project"><span>＋</span> 새 프로젝트</button></div></header><div class="page-content">${content}</div><footer class="footer-note"><span>HOON Studio · 로컬 제작 공간</span><span>AI 생성 · 미연결 <b>실제 모델 실행 없음</b></span></footer></main><nav class="bottom-nav" aria-label="주요 메뉴"><button data-page="home" class="${'${currentPage === \'home\' ? \'active\' : \'\'}'}"><span>⌂</span>홈</button><button data-page="projects" class="${'${currentPage === \'projects\' ? \'active\' : \'\'}'}"><span>▧</span>프로젝트</button><button data-page="agent" class="${'${currentPage === \'agent\' ? \'active\' : \'\'}'}"><span>✳</span>AI 채팅</button><button data-page="story" class="${'${currentPage === \'story\' ? \'active\' : \'\'}'}"><span>▤</span>스토리</button><button data-page="media" class="${'${currentPage === \'media\' ? \'active\' : \'\'}'}"><span>◈</span>미디어</button></nav></div><input id="import-file" type="file" accept="application/json,.json" hidden /><div id="toast" role="status" class="toast"></div><dialog id="project-dialog" class="modal"><form id="project-form"><div class="modal-heading"><span class="eyebrow">새로운 시작</span><button type="button" class="icon-button" data-action="close-modal">×</button></div><h2>새 프로젝트 만들기</h2><p class="muted">프로젝트 정보는 이 기기에 저장되며 오프라인에서도 수정할 수 있어요.</p><label>작품 제목<input name="title" required maxlength="80" placeholder="예: 별빛을 배달하는 토끼" /></label><label>한 줄 소개<textarea name="description" rows="3" placeholder="어떤 이야기를 만들고 싶나요?"></textarea></label><div class="form-row"><label>장르<input name="genre" placeholder="판타지 · 어드벤처" /></label><label>러닝타임(분)<input name="runtime" type="number" min="1" value="10" /></label></div><label>화면 비율<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>2.39:1</option></select></label><div class="modal-actions"><button type="button" class="button button-quiet" data-action="close-modal">취소</button><button class="button button-primary" type="submit">프로젝트 만들기 <span>→</span></button></div></form></dialog>`;
   updateNetwork();
 }
 function pageHeader(eyebrow, title, description, action = '') {
@@ -135,48 +172,26 @@ function renderQueue(project) {
   return `${pageHeader('WORKFLOW QUEUE', '작업 큐', '로컬 작업과 AI Provider 연결이 필요한 작업을 구분해 확인하세요.', '<button class="button button-primary" data-action="add-task">＋ 작업 등록</button>')}<div class="queue-summary"><span class="badge badge-queued">대기 ${tasks.filter((task) => ['queued', 'ready'].includes(task.status)).length}</span><span class="badge badge-review">검토 ${tasks.filter((task) => task.status === 'review').length}</span><span class="badge badge-blocked">연결 필요 ${tasks.filter((task) => task.status === 'blocked').length}</span><span class="queue-note">작업 등록은 가능하지만 AI 생성은 Provider 연결 전 실행되지 않습니다.</span></div><div class="queue-list">${tasks.map((task) => `<article class="queue-card"><div class="queue-card-top"><span class="task-icon large">${task.kind === '이미지 생성' ? '▧' : task.kind === '시나리오' ? '▤' : '✳'}</span><span class="queue-card-title"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · 등록 ${formatDate(task.updatedAt || now())}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span><button class="icon-button danger-icon" data-action="delete-task" data-id="${escapeHtml(task.id)}" aria-label="작업 삭제">×</button></div><p>${escapeHtml(task.note || '작업 설명 없음')}</p>${task.progress ? `<div class="progress-track"><i style="width:${Math.min(100, task.progress)}%"></i></div>` : ''}<div class="queue-card-bottom"><small>진행률 ${task.progress || 0}% · ${task.status === 'blocked' ? '실행되지 않음' : '로컬 작업 항목'}</small><div>${task.status === 'blocked' || task.status === 'failed' ? `<button class="button button-quiet button-small" data-action="retry-task" data-id="${escapeHtml(task.id)}">다시 확인</button>` : ''}<select class="status-select" data-task-status="${escapeHtml(task.id)}" aria-label="작업 상태"><option value="queued" ${task.status === 'queued' ? 'selected' : ''}>대기 중</option><option value="ready" ${task.status === 'ready' ? 'selected' : ''}>실행 준비</option><option value="review" ${task.status === 'review' ? 'selected' : ''}>검토 필요</option><option value="done" ${task.status === 'done' ? 'selected' : ''}>완료</option><option value="cancelled" ${task.status === 'cancelled' ? 'selected' : ''}>취소됨</option><option value="blocked" ${task.status === 'blocked' ? 'selected' : ''}>연결 필요</option></select></div></div></article>`).join('') || '<div class="empty-inline">등록된 작업이 없습니다.</div>'}</div>`;
 }
 function renderAgent(project) {
+  ensureChatThread();
+  const threads = chatThreads.map((thread) => `<button class="chat-thread-item ${thread.id === activeChatThreadId ? 'active' : ''}" data-chat-thread="${escapeHtml(thread.id)}"><b>${escapeHtml(thread.title || '새 대화')}</b><small>${escapeHtml(thread.updatedAt ? formatDate(thread.updatedAt) : '방금')}</small></button>`).join('');
+  const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '나'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (message.provider === 'error' ? '연결 오류' : 'HOON AI AGENT') : '나'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
   const scenes = project?.scenes || [];
   const characters = project?.characters || [];
-  if (project && !scenes.some((scene) => scene.id === selectedSceneId)) selectedSceneId = scenes[0]?.id || null;
-  const selected = scenes.find((scene) => scene.id === selectedSceneId) || scenes[0] || null;
-  const index = Math.max(0, scenes.findIndex((scene) => scene.id === selected?.id));
-  const providerLabel = { external: '외부 AI', 'cloudflare-workers-ai': 'Workers AI', none: 'AI 미연결', error: '요청 실패', pending: '응답 생성 중' };
-  const statusTitle = agentApiStatus === 'online' ? '에이전트 API 연결됨' : agentApiStatus === 'checking' ? '연결 확인 중' : 'API 미연결';
-  const statusDescription = agentApiStatus === 'online' ? '실제 AI 모델 응답 확인 완료' : agentApiStatus === 'checking' ? 'AI 모델에 실제 응답을 요청하고 있어요.' : '모델 연결 또는 추론 요청을 확인해야 합니다.';
-  const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (providerLabel[message.provider] || 'HOON SHOWRUNNER') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
-  const sceneList = scenes.map((scene, i) => `<button class="mm-scene-row ${scene.id === selected?.id ? 'active' : ''}" data-select-scene="${escapeHtml(scene.id)}"><span class="mm-scene-thumb"><i>${String(i + 1).padStart(2, '0')}</i><b>✦</b></span><span class="mm-scene-copy"><b>${escapeHtml(scene.title || `장면 ${i + 1}`)}</b><small>${escapeHtml(scene.location || scene.mood || '장소 미설정')}</small></span><span class="mm-scene-time">${escapeHtml(scene.duration || '—')}</span></button>`).join('');
-  const cast = characters.slice(0, 5).map((character) => `<div class="mm-cast-chip"><span>${escapeHtml((character.name || '?').slice(0,1))}</span><b>${escapeHtml(character.name)}</b></div>`).join('');
-  const chatPanel = `<section class="mm-pane mm-chat-pane ${activeStudioPane === 'chat' ? 'is-active' : ''}" data-studio-panel="chat"><div class="mm-pane-head"><div><span class="eyebrow">AI SHOWRUNNER</span><h2>제작 어시스턴트</h2></div><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? 'ONLINE' : agentApiStatus === 'checking' ? 'CHECKING' : 'OFFLINE'}</span></div><div class="mm-chat-context"><span class="mm-context-orb">✳</span><div><b>${escapeHtml(project?.title || '프로젝트 미선택')}</b><small>${escapeHtml(statusDescription)}</small></div></div><div class="mm-chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="mm-chat-form"><div class="mm-suggestions"><button type="button" data-command="현재 프로젝트의 전체 스토리 구조를 분석하고 개선점을 제안해 줘.">스토리 분석</button><button type="button" data-command="첫 번째 장면의 대본과 카메라 연출을 구체화해 줘.">장면 구체화</button><button type="button" data-command="캐릭터 설정의 일관성을 점검해 줘.">캐릭터 점검</button></div><div class="mm-composer"><textarea name="message" rows="2" placeholder="작품에 관해 무엇이든 요청하세요..." aria-label="AI 에이전트 메시지"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div><div class="mm-composer-foot"><span>✦ 프로젝트 맥락을 참고해 답변합니다</span><span>Enter ↵</span></div></form></section>`;
-  if (!project) return `${pageHeader('AI FILM WORKSPACE', '제작 어시스턴트', '프로젝트 없이도 아이디어를 자유롭게 대화할 수 있어요.', '<button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button>')}<div class="agent-empty-layout">${chatPanel}<aside class="panel agent-no-project"><span class="eyebrow">WORKSPACE</span><h2>아직 선택한 작품이 없어요</h2><p>먼저 AI와 아이디어를 정리한 다음, 마음에 드는 기획이 생기면 새 프로젝트로 저장할 수 있어요.</p><button class="button button-primary" data-action="new-project">새 프로젝트 만들기</button></aside></div>`;
-  return `<div class="mm-studio">
-    <header class="mm-studio-top"><div class="mm-title-block"><span class="eyebrow">HOON AI · CREATIVE PRODUCTION SUITE</span><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(project.genre || '장르 미정')} <i>·</i> ${escapeHtml(project.ratio || '16:9')} <i>·</i> ${scenes.length}개 장면</p></div><div class="mm-top-controls"><span class="mm-save-indicator"><i></i> 자동 저장</span><button class="button button-quiet button-small" data-page="story">대본 편집</button><button class="button button-primary button-small" data-action="add-scene">＋ 장면 추가</button></div></header>
-    <nav class="mm-mobile-tabs" aria-label="스튜디오 패널"><button data-pane="board" class="${activeStudioPane === 'board' ? 'active' : ''}">스토리보드</button><button data-pane="preview" class="${activeStudioPane === 'preview' ? 'active' : ''}">미리보기</button><button data-pane="chat" class="${activeStudioPane === 'chat' ? 'active' : ''}">AI 어시스턴트</button></nav>
-    <div class="mm-studio-grid">
-      <aside class="mm-pane mm-left-pane ${activeStudioPane === 'board' ? 'is-active' : ''}" data-studio-panel="board"><div class="mm-pane-head"><div><span class="eyebrow">PROJECT CONTENT</span><h2>스토리보드</h2></div><span class="count">${scenes.length}</span></div><div class="mm-section-label">SCENES <button data-action="add-scene">＋ 추가</button></div><div class="mm-scene-list">${sceneList || '<div class="mm-empty">장면을 추가해 제작을 시작하세요.</div>'}</div><div class="mm-cast-section"><div class="mm-section-label">CHARACTER BOARD <button data-page="characters">관리 ↗</button></div><div class="mm-cast-list">${cast || '<span class="mm-empty">등록된 캐릭터가 없습니다.</span>'}</div></div><div class="mm-left-foot"><span>PROJECT DATA</span><b>${escapeHtml(project.style || '제작 스타일 미설정')}</b></div></aside>
-      <section class="mm-pane mm-preview-pane ${activeStudioPane === 'preview' ? 'is-active' : ''}" data-studio-panel="preview"><div class="mm-pane-head"><div><span class="eyebrow">SCENE PREVIEW</span><h2>장면 미리보기</h2></div><span class="badge badge-local">${escapeHtml(project.ratio || '16:9')}</span></div><div class="mm-preview-stage">${selected?.generatedImage ? `<img class="mm-preview-image" src="${selected.generatedImage}" alt="${escapeHtml(selected.title || '선택 장면 이미지')}">` : `<div class="mm-preview-empty"><span>▧</span><b>아직 미리보기 이미지가 없습니다</b><small>장면 이미지를 생성하면 이곳에서 확인할 수 있어요.</small></div>`}</div><div class="mm-scene-inspector"><div class="mm-inspector-title"><div><span class="eyebrow">SELECTED SCENE</span><h3>${escapeHtml(selected?.title || '선택된 장면 없음')}</h3></div><span class="badge badge-planned">${selected ? '기획 중' : '장면 없음'}</span></div><div class="mm-inspector-grid"><div><small>장소</small><b>${escapeHtml(selected?.location || '미설정')}</b></div><div><small>분위기</small><b>${escapeHtml(selected?.mood || '미설정')}</b></div><div><small>카메라</small><b>${escapeHtml(selected?.camera || '연출 미설정')}</b></div></div><p>${escapeHtml(selected?.description || '장면 설명이 아직 없습니다.')}</p>${selected?.dialogue ? `<blockquote>${escapeHtml(selected.dialogue)}</blockquote>` : ''}</div><div class="mm-timeline"><div class="mm-timeline-head"><b>SCENE TIMELINE</b><span>${scenes.length} CUTS</span></div><div class="mm-timeline-track">${scenes.map((scene,i)=>`<button data-select-scene="${escapeHtml(scene.id)}" class="${scene.id === selected?.id ? 'active' : ''}"><i>${String(i+1).padStart(2,'0')}</i><b>${escapeHtml(scene.title || '장면')}</b></button>`).join('') || '<span class="mm-empty">장면 없음</span>'}</div></div></section>
-      ${chatPanel}
-    </div><div class="mm-statusbar"><span><i></i> ${statusTitle}</span><span>현재는 기획·스토리보드 중심 MVP · 이미지/영상 생성 미연결</span><button data-page="queue">작업 큐 확인 ↗</button></div>
-  </div>`;
+  const storyboardCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">STORYBOARD</span><h3>스토리보드</h3><p>AI가 분석한 장면 구성을 확인하고 수정할 수 있습니다.</p></div><button class="button button-quiet button-small" data-page="story">전체 편집 ↗</button></div>
+    <form id="storyboard-form" class="storyboard-idea-form"><label for="storyboard-idea">스토리 또는 핵심 키워드</label><textarea id="storyboard-idea" name="idea" rows="3" maxlength="5000" placeholder="예: 어느 날 평범한 초등학생이 오래된 시계탑에서 미래의 편지를 발견한다. 모험, 우정, 미스터리…">${escapeHtml(project?.storyIdea || project?.description || '')}</textarea><button class="button button-primary" type="submit" ${project ? '' : 'disabled'}>✦ AI로 스토리 분석 및 스토리보드 생성</button></form>
+    <div class="canvas-list">${scenes.length ? scenes.map((scene,index)=>`<article class="canvas-list-card"><span class="canvas-index">${String(index+1).padStart(2,'0')}</span><div><b>${escapeHtml(scene.title || '이름 없는 장면')}</b><p>${escapeHtml(scene.description || scene.location || '장면 설명을 추가해 주세요.')}</p><small>${escapeHtml(scene.location || '장소 미정')} · ${escapeHtml(scene.mood || '분위기 미정')}</small></div>${scene.generatedImage ? '<span class="canvas-image-mark">IMAGE</span>' : ''}</article>`).join('') : '<div class="canvas-empty">아직 스토리보드가 비어 있습니다. 위에 이야기나 키워드를 입력하고 AI 분석을 실행해 보세요.</div>'}</div></div>`;
+  const sceneCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">SCENES</span><h3>씬 목록</h3><p>프로젝트의 장면 단위 제작 정보입니다.</p></div><button class="button button-quiet button-small" data-action="add-scene" ${project ? '' : 'disabled'}>＋ 씬 추가</button></div><div class="canvas-list">${scenes.length ? scenes.map((scene,index)=>`<article class="canvas-list-card"><span class="canvas-index">${String(index+1).padStart(2,'0')}</span><div><b>${escapeHtml(scene.title || '새 씬')}</b><p>${escapeHtml(scene.description || '장면 설명 없음')}</p><small>${escapeHtml(scene.camera || '카메라 연출 미설정')}</small></div></article>`).join('') : '<div class="canvas-empty">아직 등록된 씬이 없습니다.</div>'}</div></div>`;
+  const characterCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">CHARACTERS</span><h3>캐릭터 보드</h3><p>이 프로젝트에서 직접 지정한 등장인물입니다.</p></div><button class="button button-quiet button-small" data-action="add-character" ${project ? '' : 'disabled'}>＋ 캐릭터 추가</button></div><div class="canvas-list">${characters.length ? characters.map(character=>`<article class="canvas-list-card character-canvas-card"><span class="canvas-character-avatar">${escapeHtml((character.name || '?').slice(0,1))}</span><div><b>${escapeHtml(character.name || '이름 미정')}</b><p>${escapeHtml(character.personality || '성격 미설정')}</p><small>${escapeHtml(character.appearance || '외형 미설정')}</small></div></article>`).join('') : '<div class="canvas-empty">기본 캐릭터는 제공하지 않습니다. 스토리에서 캐릭터를 생성하거나 직접 추가하세요.</div>'}</div></div>`;
+  const canvasContent = canvasTab === 'scenes' ? sceneCanvas : canvasTab === 'characters' ? characterCanvas : storyboardCanvas;
+  return `<main class="agent-fullscreen">
+    <header class="agent-fullscreen-head"><div><span class="eyebrow">HOON AI · FULLSCREEN CREATIVE SESSION</span><h1>AI Agent Workspace</h1><p>${escapeHtml(project?.title || '프로젝트 미선택')} · 대화와 제작 캔버스를 한 화면에서 관리합니다.</p></div><div class="agent-head-actions"><span class="agent-live-pill ${agentApiStatus}">${agentApiStatus === 'online' ? 'AI CONNECTED' : agentApiStatus === 'checking' ? 'CONNECTING' : 'CHECK CONNECTION'}</span><button class="button button-primary button-small" data-action="new-project">＋ 프로젝트</button></div></header>
+    <div class="agent-workspace-grid">
+      <aside class="agent-thread-rail"><div class="thread-rail-head"><div><span class="eyebrow">CHAT HISTORY</span><h2>채팅 목록</h2></div><button class="thread-new-button" data-chat-new aria-label="새 채팅">＋</button></div><div class="chat-thread-list">${threads || '<p class="canvas-empty">대화가 없습니다.</p>'}</div><div class="thread-rail-foot">대화는 이 브라우저에 자동 저장됩니다.</div></aside>
+      <section class="agent-chat-full"><div class="agent-chat-title"><div><span class="eyebrow">AI CREATIVE PARTNER</span><h2>${escapeHtml(chatThreads.find((thread)=>thread.id===activeChatThreadId)?.title || '새 대화')}</h2></div><span class="agent-model-label">${agentApiStatus === 'online' ? 'LIVE MODEL' : 'MODEL STATUS UNKNOWN'}</span></div><div class="agent-chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="agent-chat-composer"><textarea name="message" rows="2" maxlength="4000" placeholder="스토리, 키워드, 캐릭터, 연출에 대해 자유롭게 요청하세요…" aria-label="AI 에이전트에게 메시지 보내기"></textarea><button type="submit" aria-label="메시지 보내기">보내기 ↑</button></form><div class="agent-chat-foot"><span>✦ 프로젝트 맥락을 참고합니다</span><span>Enter로 전송하지 않고 버튼을 눌러 보내세요.</span></div></section>
+      <aside class="agent-canvas"><div class="agent-canvas-top"><div><span class="eyebrow">CANVAS</span><h2>Canvas</h2></div><span class="canvas-live-dot">● LIVE</span></div><nav class="canvas-tabs" aria-label="Canvas sections"><button data-canvas-tab="storyboard" class="${canvasTab==='storyboard'?'active':''}">Storyboard</button><button data-canvas-tab="scenes" class="${canvasTab==='scenes'?'active':''}">Scenes</button><button data-canvas-tab="characters" class="${canvasTab==='characters'?'active':''}">Characters</button></nav>${canvasContent}</aside>
+    </div>
+  </main>`;
 }
-
-function renderMedia(project) {
-  if (!project) return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
-  const scenes = project.scenes || [];
-  const selected = scenes.find((scene) => scene.id === selectedSceneId) || scenes[0];
-  const prompt = selected && selected.imagePrompt || [project.style, selected && selected.description, selected && selected.location].filter(Boolean).join(', ');
-  const sceneImage = selected && selected.generatedImage || lastGeneratedImage;
-  return `${pageHeader('GENERATIVE MEDIA LAB', '이미지 · 영상 생성', '장면별 스틸 이미지를 만들고 LTX Video로 영상 생성 작업을 요청합니다.', '')}
-  <div class="media-provider-strip"><span><i class="${mediaProviders.image ? 'online' : ''}"></i><b>이미지</b> ${mediaProviders.image ? 'Workers AI 연결됨' : 'Workers AI 바인딩 확인 필요'}</span><span><i class="${mediaProviders.video ? 'online' : ''}"></i><b>영상</b> ${mediaProviders.video ? 'fal.ai 연결됨' : 'FAL_KEY Secret 필요'}</span></div>
-  <div class="media-grid">
-    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">01 · IMAGE GENERATION</span><span class="badge ${mediaProviders.image ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.image ? 'READY' : 'SETUP REQUIRED'}</span></div><h2>스토리보드 스틸 이미지</h2><p class="muted">Cloudflare Workers AI의 FLUX 모델로 이미지를 생성합니다.</p>
-      <form id="media-image-form"><label>대상 장면<select name="sceneId"><option value="">장면에 연결하지 않음</option>${scenes.map((scene) => `<option value="${escapeHtml(scene.id)}" ${scene.id === selected?.id ? 'selected' : ''}>${escapeHtml(scene.title)}</option>`).join('')}</select></label><label>이미지 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="구도, 캐릭터 외형, 조명, 배경, 그림체를 구체적으로 입력하세요.">${escapeHtml(prompt)}</textarea></label><div class="media-hint">기본 출력: FLUX Schnell 모델 기본 해상도 · 프롬프트 기반</div><button class="button button-primary" type="submit" ${mediaProviders.image ? '' : 'disabled'}>✦ 이미지 생성</button></form>
-      <div id="media-image-result" class="media-result">${sceneImage ? `<img src="${sceneImage}" alt="최근 생성된 스틸 이미지"><a href="${sceneImage}" download="hoon-storyboard.jpg">이미지 저장</a>` : '<div class="media-placeholder">생성한 이미지가 여기에 표시됩니다.</div>'}</div></section>
-    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">02 · VIDEO GENERATION</span><span class="badge ${mediaProviders.video ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.video ? 'READY' : 'SETUP REQUIRED'}</span></div><h2>LTX Video 장면 생성</h2><p class="muted">fal.ai의 LTX Video 큐에 영상 생성 작업을 제출합니다. 사용량에 따라 비용이 발생할 수 있습니다.</p>
-      <form id="media-video-form"><input type="hidden" name="sceneId" value="${escapeHtml(selected?.id || '')}"><label>영상 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="카메라 움직임, 캐릭터 동작, 배경 움직임을 입력하세요.">${escapeHtml([selected?.description, selected?.camera, project.style].filter(Boolean).join('. '))}</textarea></label><div class="media-hint">${sceneImage ? '선택한 장면의 생성 이미지를 첫 프레임으로 사용해 이미지→영상으로 변환합니다.' : '선택 장면에 생성 이미지가 없으면 텍스트→영상으로 생성합니다.'}</div><div class="media-hint">기본 출력: 16:9 · LTX Video · 텍스트 기반 생성</div><button class="button button-primary" type="submit" ${mediaProviders.video ? '' : 'disabled'}>▶ 영상 생성 요청</button></form>
-      <div id="media-video-result" class="media-result">${activeVideoJob ? `<p>작업 ID: ${escapeHtml(activeVideoJob.requestId)}</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>` : '<div class="media-placeholder">영상 생성 결과가 여기에 표시됩니다.</div>'}</div></section>
-  </div><div class="media-footnote">이미지는 Workers AI 계정 활성화 및 사용량 한도가 필요합니다. 영상은 Worker Secret FAL_KEY와 fal.ai 계정이 필요합니다. API 키는 브라우저에 저장하지 않습니다. 미디어 라이브러리와 영상 편집 타임라인은 아직 후속 작업입니다.</div>`;
-}
-
 function renderSettings() {
   return `${pageHeader('PROVIDERS & STORAGE', '연결 설정', 'API 키는 서버 비밀 값으로만 관리합니다. 브라우저 코드에 넣지 마세요.', '')}<div class="settings-grid"><section class="panel settings-panel"><span class="eyebrow">AI PROVIDERS</span><h2>AI 연결 상태</h2>
   <div class="provider-row"><span class="provider-dot"></span><span><b>대화형 AI · Workers AI</b><small>@cf/meta/llama-3.1-8b-instruct · Cloudflare AI 바인딩</small></span><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? '확인됨' : '확인 필요'}</span></div>
@@ -303,7 +318,7 @@ async function requestSceneVideo(form) {
   const data = new FormData(form); const prompt = String(data.get('prompt') || '').trim(); if (!prompt) return toast('영상 프롬프트를 입력해 주세요.', 'error');
   const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = '요청 제출 중…';
   try {
-    const response = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) }); const result = await response.json();
+    const response = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, imageData: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage || '' }) }); const result = await response.json();
     if (!response.ok) throw new Error(result.error || result.detail || '영상 생성 요청 실패');
     activeVideoJob = { requestId: result.requestId, status: result.status, model: result.model, prompt, mode: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage ? 'image' : 'text' };
     const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<p>작업이 접수됐어요. ID: ' + escapeHtml(result.requestId) + '</p><p class="muted">상태: ' + escapeHtml(result.status) + '</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
@@ -328,8 +343,12 @@ async function checkSceneVideo() {
 async function sendChat(message) {
   const text = String(message || '').trim();
   if (!text) return;
+  ensureChatThread();
+  const activeThread = chatThreads.find((thread) => thread.id === activeChatThreadId);
+  if (activeThread && activeThread.title === '새 대화') activeThread.title = text.slice(0, 34) || '새 대화';
   chat.push({ role: 'user', text });
   chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
+  saveChatThreads();
   render();
   const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
   scrollChat();
@@ -347,7 +366,7 @@ async function sendChat(message) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        projectId: project?.id || 'studio-general',
+        projectId: activeChatThreadId ? ('thread-' + activeChatThreadId) : (project?.id || 'studio-general'),
         message: text,
         project: project ? {
           title: project.title,
@@ -373,8 +392,37 @@ async function sendChat(message) {
     const reply = `AI 응답 생성에 실패했습니다.\\n${error.message}\\n\\n연결 상태를 다시 확인하거나 잠시 후 재시도해 주세요.`;
     chat.push({ role: 'assistant', text: reply, provider: 'error' });
   }
+  saveChatThreads();
   render();
   scrollChat();
+}
+
+async function buildStoryboardFromIdea(form) {
+  const project = activeProject();
+  if (!project) return toast('먼저 프로젝트를 만들어 주세요.', 'error');
+  const idea = String(new FormData(form).get('idea') || '').trim();
+  if (!idea) return toast('스토리나 키워드를 입력해 주세요.', 'error');
+  const button = form.querySelector('button[type="submit"]');
+  if (button) { button.disabled = true; button.textContent = 'AI가 스토리를 분석하고 있어요…'; }
+  project.storyIdea = idea; await persist(project);
+  try {
+    const prompt = '다음 사용자의 스토리/키워드를 애니메이션 제작용 스토리보드 데이터로 분석하세요. 기존 프로젝트의 사용자 설정을 존중하고 임의로 유명 작품 캐릭터를 가져오지 마세요. 반드시 JSON 객체만 출력하고 마크다운 코드펜스나 설명을 붙이지 마세요. 스키마: {"synopsis":"한 문단 시놉시스","characters":[{"name":"이름","age":"연령 또는 빈 문자열","personality":"성격","appearance":"외형"}],"scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"화면에 보일 행동과 사건을 구체적으로 2~4문장","dialogue":"필요한 대사","camera":"카메라 연출","imagePrompt":"이미지 생성용 영문 프롬프트"}]}. 4~8개의 scenes와 1~5명의 characters를 생성하세요. 스토리의 시작-전개-위기-결말 흐름을 갖추세요. 사용자 입력: ' + idea;
+    const response = await fetch('/api/agent/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: 'storyboard-' + project.id, message: prompt, project: { title: project.title, description: project.description, genre: project.genre, style: project.style, scenes: project.scenes || [], characters: project.characters || [] } }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.reply) throw new Error([result.error, result.detail].filter(Boolean).join(' · ') || 'AI 분석 응답을 받지 못했습니다.');
+    const raw = String(result.reply).replace(/^\uFEFF/, '').trim();
+    const jsonText = raw.match(/\{[\s\S]*\}/)?.[0];
+    if (!jsonText) throw new Error('AI 응답에서 스토리보드 JSON을 찾지 못했습니다. 다시 요청해 주세요.');
+    const data = JSON.parse(jsonText);
+    if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('스토리보드 장면 데이터가 비어 있습니다. 다시 생성해 주세요.');
+    project.synopsis = String(data.synopsis || '').slice(0, 3000);
+    project.characters = (Array.isArray(data.characters) ? data.characters : []).slice(0, 12).map((character) => ({ id: id(), name: String(character.name || '이름 미정').slice(0,80), age: String(character.age || ''), personality: String(character.personality || ''), appearance: String(character.appearance || ''), voice: '', notes: '' }));
+    project.scenes = data.scenes.slice(0, 20).map((scene,index) => ({ id: id(), title: String(scene.title || '장면 ' + (index+1)).slice(0,120), location: String(scene.location || ''), mood: String(scene.mood || ''), description: String(scene.description || ''), dialogue: String(scene.dialogue || ''), camera: String(scene.camera || ''), imagePrompt: String(scene.imagePrompt || ''), status: 'planning' }));
+    await persist(project);
+    chat.push({ role: 'assistant', text: '스토리 분석을 마쳤어요. ' + project.scenes.length + '개 씬과 ' + project.characters.length + '명의 캐릭터를 Canvas에 반영했습니다. 내용을 검토한 뒤 수정할 수 있어요.', provider: result.provider || 'external' });
+    saveChatThreads(); canvasTab = 'storyboard'; currentPage = 'agent'; render(); toast('스토리보드와 캐릭터 구성을 프로젝트에 반영했어요.');
+  } catch (error) { toast('스토리보드 생성 실패: ' + error.message, 'error'); }
+  finally { const current = document.querySelector('#storyboard-form button[type="submit"]'); if (current) { current.disabled = false; current.textContent = '✦ AI로 스토리 분석 및 스토리보드 생성'; } }
 }
 
 app.addEventListener('click', async (event) => {
@@ -390,6 +438,11 @@ app.addEventListener('click', async (event) => {
   if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; render(); return; }
   const paneButton = event.target.closest('[data-pane]');
   if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); return; }
+  const threadButton = event.target.closest('[data-chat-thread]');
+  if (threadButton) { openChatThread(threadButton.dataset.chatThread); return; }
+  if (event.target.closest('[data-chat-new]')) { createChatThread(); return; }
+  const canvasButton = event.target.closest('[data-canvas-tab]');
+  if (canvasButton) { canvasTab = canvasButton.dataset.canvasTab; render(); return; }
   const sceneButton = event.target.closest('[data-select-scene]');
   if (sceneButton) { selectedSceneId = sceneButton.dataset.selectScene; render(); return; }
   const command = event.target.closest('[data-command]');
@@ -433,6 +486,7 @@ app.addEventListener('submit', (event) => {
   if (event.target.id === 'profile-form') { event.preventDefault(); const data = new FormData(event.target); profile = { displayName: String(data.get('displayName') || '').trim(), bio: String(data.get('bio') || '').trim() }; localStorage.setItem('hoon-profile', JSON.stringify(profile)); render(); toast('프로필을 이 기기에 저장했어요.'); }
   if (event.target.id === 'demo-signup-form') { event.preventDefault(); const data = new FormData(event.target); const name = String(data.get('displayName') || '').trim(); if (!name) return; profile = { ...profile, displayName: name }; localStorage.setItem('hoon-profile', JSON.stringify(profile)); demoSession = true; localStorage.setItem('hoon-demo-session', '1'); accountMode = 'login'; render(); toast('시험용 체험 계정을 만들었어요.'); }
   if (event.target.id === 'chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; sendChat(message); }
+  if (event.target.id === 'storyboard-form') { event.preventDefault(); buildStoryboardFromIdea(event.target); }
   if (event.target.id === 'media-image-form') { event.preventDefault(); generateSceneImage(event.target); }
   if (event.target.id === 'media-video-form') { event.preventDefault(); requestSceneVideo(event.target); }
 });
@@ -476,6 +530,7 @@ async function start() {
     if (untouchedSample) { await deleteProject(untouchedSample.id); projects = projects.filter((project) => project.id !== untouchedSample.id); }
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId); else localStorage.removeItem('hoon-active-project');
+    ensureChatThread();
     render();
     fetch('/api/health?probe=1').then((response) => response.ok ? response.json() : Promise.reject(new Error('AI 상태 확인 API에 접근할 수 없습니다.'))).then((health) => { agentApiStatus = health.ok && (health.providers?.external || health.providers?.workersAI) ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; if (!health.providers?.workersAI && health.aiProbeError) console.warn('Workers AI probe failed:', health.aiProbeError); mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; const project = activeProject(); const historyId = project?.id || 'studio-general'; fetch(`/api/agent/history?projectId=${encodeURIComponent(historyId)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent' || currentPage === 'home') render(); } }).catch(() => {}); if (currentPage === 'agent' || currentPage === 'home') render(); }).catch((error) => { agentApiStatus = 'offline'; agentApiProvider = 'none'; console.warn('AI status check failed:', error); if (currentPage === 'agent' || currentPage === 'home') render(); });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
