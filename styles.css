@@ -144,3 +144,19 @@ body{background:radial-gradient(ellipse at 72% -18%,rgba(117,75,43,.17),transpar
  .mm-chat-pane{grid-column:1/-1;min-height:420px}
  .mm-chat-messages{max-height:340px}
 }
+
+/* Generative media studio */
+.media-provider-strip{display:flex;gap:12px;flex-wrap:wrap;padding:12px 15px;margin-bottom:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:10px;color:var(--muted)}
+.media-provider-strip span{display:flex;align-items:center;gap:6px}.media-provider-strip b{color:var(--text)}
+.media-provider-strip i{width:7px;height:7px;border-radius:50%;background:#d18a57;display:inline-block}.media-provider-strip i.online{background:#65c58c;box-shadow:0 0 8px #65c58c}
+.media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.media-panel{padding:18px;min-width:0}
+.media-panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.media-panel h2{font-size:18px;margin:12px 0 6px}.media-panel>p{font-size:11px;line-height:1.6}
+.media-panel form{display:grid;gap:12px;margin-top:16px}.media-panel label{display:grid;gap:6px;font-size:10px;color:var(--muted)}
+.media-panel input,.media-panel select,.media-panel textarea{width:100%;border:1px solid var(--line);border-radius:8px;background:#10141b;color:var(--text);padding:10px;font:inherit;font-size:11px;resize:vertical}
+.media-panel form button{justify-self:start}.media-hint{font-size:9px;color:var(--muted)}
+.media-result{display:grid;gap:9px;margin-top:15px;padding:10px;border:1px dashed var(--line);border-radius:9px;min-height:120px;align-content:center}
+.media-result img,.media-result video{width:100%;height:auto;max-height:360px;object-fit:contain;border-radius:6px;background:#090b10}
+.media-result a{color:var(--gold-soft);font-size:10px}.media-result p{font-size:10px;overflow-wrap:anywhere}
+.media-placeholder{display:grid;place-items:center;min-height:95px;color:var(--muted);font-size:10px;text-align:center}
+.media-error{color:#e58b82}.media-footnote{font-size:10px;line-height:1.7;color:var(--muted);padding:12px 3px}
+@media(max-width:760px){.media-grid{grid-template-columns:1fr}.media-panel{padding:14px}.media-panel h2{font-size:16px}}
