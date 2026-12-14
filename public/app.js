@@ -110,13 +110,59 @@ function pageHeader(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 }
 function renderHome(project) {
-  if (!project) return `<section class="empty-state"><span class="empty-orb">✦</span><h1>첫 번째 이야기를 시작해 볼까요?</h1><p>새 프로젝트를 만들면 대본, 캐릭터와 제작 작업을 이 기기에 저장할 수 있어요.</p><button class="button button-primary" data-action="new-project">＋ 프로젝트 만들기</button></section>`;
-  const tasks = project.tasks || [];
-  const blocked = tasks.filter((task) => task.status === 'blocked' || task.status === 'failed');
-  return `<section class="welcome-banner"><div class="welcome-copy"><span class="eyebrow"><i class="sparkle">✦</i> YOUR CREATIVE WORKSPACE</span><h1>상상을 장면으로,<br /><em>작품으로 완성하세요.</em></h1><p>기획부터 장면 관리까지, 당신의 제작 흐름을 한곳에서.</p><div class="welcome-actions"><button class="button button-primary" data-page="story">이야기 이어가기 <span>→</span></button><button class="button button-glass" data-action="new-project">＋ 새 프로젝트</button></div><div class="welcome-foot"><span>✳ 로컬 자동 저장</span><span>◉ 언제든 이어서 작업</span></div></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="planet planet-main">✦</div><div class="planet planet-small">✧</div><div class="hero-caption"><span>NOW CREATING</span><b>${escapeHtml(project.title)}</b></div><div class="hero-star star-a">✦</div><div class="hero-star star-b">✧</div><div class="hero-star star-c">·</div></div></section>
-  <section class="stats-grid"><article class="stat-card"><span class="stat-icon violet">▧</span><span class="stat-label">진행 중인 프로젝트</span><b>${projects.length.toString().padStart(2, '0')}<small> 작품</small></b><small class="stat-note">내 기기에서 관리 중</small></article><article class="stat-card"><span class="stat-icon cyan">▤</span><span class="stat-label">등록된 장면</span><b>${projects.reduce((sum, item) => sum + (item.scenes?.length || 0), 0).toString().padStart(2, '0')}<small> 장면</small></b><small class="stat-note">대본 · 스토리보드</small></article><article class="stat-card"><span class="stat-icon pink">✳</span><span class="stat-label">작업 진행률</span><b>${percent(project)}<small>%</small></b><small class="stat-note">현재 프로젝트 기준</small></article><article class="stat-card"><span class="stat-icon green">◷</span><span class="stat-label">검토가 필요한 작업</span><b>${tasks.filter((task) => ['review', 'failed', 'blocked'].includes(task.status)).length.toString().padStart(2, '0')}<small> 건</small></b><small class="stat-note">AI 실행은 연결이 필요해요</small></article></section>
-  <div class="dashboard-grid"><section class="panel projects-panel"><div class="section-heading"><div><span class="eyebrow">YOUR STORIES</span><h2>내 프로젝트 <span class="count">${projects.length}</span></h2></div><button class="text-button" data-page="projects">모두 보기 <span>→</span></button></div><div class="project-list">${projects.slice(0, 3).map(projectCard).join('')}</div></section><section class="panel progress-panel"><div class="section-heading"><div><span class="eyebrow">CURRENT PROJECT</span><h2>제작 현황</h2></div><button class="more-button" data-page="queue">···</button></div><div class="current-project"><span class="mini-cover">✦</span><span><b>${escapeHtml(project.title)}</b><small>${escapeHtml(project.genre || '장르 미정')} · ${project.runtime || '—'}분</small></span><span class="badge badge-local">LOCAL</span></div><div class="progress-head"><span>전체 제작 진행률</span><b>${percent(project)}%</b></div><div class="progress-track"><i style="width:${percent(project)}%"></i></div><div class="progress-steps"><span class="step-done"><i>✓</i>기획</span><span class="step-active"><i>2</i>스토리</span><span><i>3</i>스토리보드</span><span><i>4</i>제작</span></div><div class="queue-preview"><div class="section-heading"><h3>최근 작업</h3><button class="text-button" data-page="queue">작업 큐 <span>→</span></button></div>${tasks.slice(0, 2).map((task) => taskRow(task, true)).join('') || '<p class="muted">등록된 작업이 없습니다.</p>'}</div></section></div>
-  <section class="agent-strip"><div class="agent-emblem">✳</div><div class="agent-strip-copy"><span class="eyebrow">AI AGENT WORKSPACE</span><b>AI 제작 에이전트</b><small>대화형 AI Provider가 연결되지 않아 생성 작업은 아직 실행되지 않습니다.</small></div><span class="badge badge-blocked">모델 미연결</span><button class="button button-glass" data-page="agent">에이전트 보기 <span>→</span></button></section>${blocked.length ? `<div class="notice-line"><span>ⓘ</span><span><b>${blocked.length}개 작업이 연결을 기다리고 있어요.</b> 외부 모델이 연결되기 전까지 이미지·영상 생성은 실행되지 않습니다.</span><button data-page="queue">확인하기 →</button></div>` : ''}`;
+  const totalScenes = projects.reduce((sum, item) => sum + (item.scenes?.length || 0), 0);
+  const allTasks = projects.flatMap((item) => item.tasks || []);
+  const pendingTasks = allTasks.filter((task) => ['queued', 'blocked', 'failed', 'review'].includes(task.status)).length;
+  const heroTitle = '이제, 시네마틱 영상과 단편 영화는<br><em>AI 에이전트에게 맡기세요.</em>';
+  return `
+    <section class="cinema-hero">
+      <div class="cinema-hero-noise"></div>
+      <div class="cinema-hero-copy">
+        <div class="cinema-kicker"><span class="live-pulse"></span> HOON AI · AGENT PRODUCTION STUDIO</div>
+        <h1>${heroTitle}</h1>
+        <p class="cinema-lead">창작의 부담에서 벗어나세요.<br>에이전트가 기획부터 제작 워크플로까지 함께합니다.</p>
+        <div class="cinema-hero-actions">
+          <button class="button button-primary cinema-cta" data-page="agent">✦ AI 에이전트에게 제작 맡기기 <span>→</span></button>
+          <button class="button button-glass" data-action="new-project">프로젝트 직접 시작</button>
+        </div>
+        <div class="cinema-proof"><span>01 <b>기획 · 스토리</b></span><i></i><span>02 <b>스토리보드</b></span><i></i><span>03 <b>이미지 · 영상 생성</b></span></div>
+      </div>
+      <div class="cinema-visual" aria-hidden="true">
+        <div class="cinema-ring ring-a"></div><div class="cinema-ring ring-b"></div>
+        <div class="cinema-core"><span>✦</span><small>AI<br>DIRECTOR</small></div>
+        <div class="cinema-orbit-card orbit-card-one"><span>✧</span><b>STORY</b><small>창작 설계</small></div>
+        <div class="cinema-orbit-card orbit-card-two"><span>▣</span><b>SCENE</b><small>장면 구성</small></div>
+        <div class="cinema-orbit-card orbit-card-three"><span>▶</span><b>FILM</b><small>영상 제작</small></div>
+        <div class="cinema-visual-caption">YOUR IDEA <b>→</b> YOUR FILM</div>
+      </div>
+      <div class="cinema-hero-bottom"><span>CREATIVE WORKFLOW, REIMAGINED</span><span>MADE FOR STORYTELLERS</span></div>
+    </section>
+    <section class="workflow-band">
+      <div class="workflow-heading"><div><span class="eyebrow">ONE CREATIVE PARTNER</span><h2>아이디어만 들려주세요.<br><em>제작의 다음 단계를 함께 설계합니다.</em></h2></div><p>AI 에이전트와 대화하며 작품의 방향을 잡고, 프로젝트에 필요한 작업을 정리하세요.</p></div>
+      <div class="workflow-steps">
+        <article><span>01</span><i>✧</i><b>아이디어 브리핑</b><small>장르, 분위기, 러닝타임과 목표를 정리</small></article>
+        <article><span>02</span><i>▤</i><b>스토리 설계</b><small>시놉시스, 대본과 장면 구성</small></article>
+        <article><span>03</span><i>▧</i><b>비주얼 제작</b><small>스토리보드 이미지와 영상 생성 요청</small></article>
+        <article><span>04</span><i>▶</i><b>검토와 완성</b><small>결과를 확인하고 제작 방향을 다듬기</small></article>
+      </div>
+    </section>
+    <section class="home-workspace">
+      <div class="workspace-intro"><div><span class="eyebrow">YOUR PRODUCTION DESK</span><h2>창작 작업실</h2><p>프로젝트와 제작 진행 상황을 한눈에 확인하세요.</p></div><button class="button button-quiet button-small" data-page="projects">모든 프로젝트 보기 ↗</button></div>
+      <div class="stats-grid">
+        <article class="stat-card"><span class="stat-icon violet">▧</span><span class="stat-label">프로젝트</span><b>${projects.length.toString().padStart(2,'0')}<small> 작품</small></b><small class="stat-note">내 작업 공간</small></article>
+        <article class="stat-card"><span class="stat-icon cyan">▤</span><span class="stat-label">등록된 장면</span><b>${totalScenes.toString().padStart(2,'0')}<small> 장면</small></b><small class="stat-note">스토리보드 구성</small></article>
+        <article class="stat-card"><span class="stat-icon pink">✳</span><span class="stat-label">작업 진행률</span><b>${project ? percent(project) : 0}<small>%</small></b><small class="stat-note">선택 프로젝트 기준</small></article>
+        <article class="stat-card"><span class="stat-icon green">◷</span><span class="stat-label">확인할 작업</span><b>${pendingTasks.toString().padStart(2,'0')}<small> 건</small></b><small class="stat-note">검토 · 대기 · 연결 확인</small></article>
+      </div>
+      <div class="dashboard-grid">
+        <section class="panel projects-panel"><div class="section-heading"><div><span class="eyebrow">RECENT PROJECTS</span><h2>최근 프로젝트 <span class="count">${projects.length}</span></h2></div><button class="text-button" data-page="projects">전체 보기 →</button></div><div class="project-list">${projects.slice(0,3).map(projectCard).join('') || '<div class="empty-inline">첫 프로젝트를 시작해 보세요.</div>'}</div></section>
+        <section class="panel progress-panel"><div class="section-heading"><div><span class="eyebrow">ACTIVE WORKSPACE</span><h2>현재 작업</h2></div><button class="more-button" data-page="queue">···</button></div>
+          ${project ? `<div class="current-project"><span class="mini-cover">✦</span><span><b>${escapeHtml(project.title)}</b><small>${escapeHtml(project.genre || '장르 미정')} · ${project.runtime || '—'}분</small></span><span class="badge badge-local">LOCAL</span></div><div class="progress-head"><span>제작 진행률</span><b>${percent(project)}%</b></div><div class="progress-track"><i style="width:${percent(project)}%"></i></div><div class="queue-preview"><div class="section-heading"><h3>최근 작업 항목</h3><button class="text-button" data-page="queue">작업 큐 →</button></div>${(project.tasks || []).slice(0,2).map((task) => taskRow(task,true)).join('') || '<p class="muted">등록된 작업이 없습니다.</p>'}</div>` : '<div class="empty-inline">프로젝트를 만들면 제작 현황이 표시됩니다.</div>'}
+        </section>
+      </div>
+    </section>
+    <section class="agent-callout"><div class="agent-callout-icon">✳</div><div><span class="eyebrow">MEET YOUR AI SHOWRUNNER</span><h3>혼자 고민하지 말고, 에이전트와 함께 만드세요.</h3><p>현재 연결된 모델과 기능 범위 안에서 대화·기획을 진행합니다. 이미지와 영상 생성은 계정 및 Provider 설정에 따라 사용할 수 있습니다.</p></div><button class="button button-primary" data-page="agent">에이전트 작업실 열기 →</button></section>
+  `;
 }
 function renderProjects(project) {
   return `${pageHeader('PROJECT LIBRARY', '프로젝트', '작품별 데이터와 제작 흐름을 독립적으로 관리하세요.', '<button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button>')}<div class="project-toolbar"><span>${projects.length}개의 프로젝트</span><button class="button button-quiet button-small" data-action="export-all">⇩ 전체 백업 내보내기</button></div>${projects.length ? `<div class="projects-grid">${projects.map(projectCard).join('')}</div>` : '<div class="empty-inline">아직 프로젝트가 없습니다. 새 프로젝트를 만들어 보세요.</div>'}${project ? `<section class="panel project-editor"><div class="section-heading"><div><span class="eyebrow">PROJECT DETAILS</span><h2>현재 프로젝트 설정</h2></div><button class="button button-quiet button-small" data-action="export-project">⇩ 이 프로젝트 백업</button></div><div class="editor-grid"><label>작품 제목<input data-project-field="title" value="${escapeHtml(project.title)}" maxlength="80" /></label><label>장르<input data-project-field="genre" value="${escapeHtml(project.genre || '')}" /></label><label>러닝타임(분)<input data-project-field="runtime" type="number" min="1" value="${escapeHtml(project.runtime || '')}" /></label><label>화면 비율<select data-project-field="ratio">${['16:9', '9:16', '1:1', '2.39:1'].map((ratio) => `<option ${project.ratio === ratio ? 'selected' : ''}>${ratio}</option>`).join('')}</select></label><label class="wide">작품 설명<textarea data-project-field="description" rows="3">${escapeHtml(project.description || '')}</textarea></label><label class="wide">제작 스타일<input data-project-field="style" value="${escapeHtml(project.style || '')}" /></label></div><div class="danger-zone"><span><b>프로젝트 삭제</b><small>이 기기에 저장된 프로젝트와 모든 작업 데이터를 삭제합니다.</small></span><button class="button button-danger button-small" data-action="delete-project">삭제</button></div></section>` : ''}`;
