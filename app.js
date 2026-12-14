@@ -9,7 +9,14 @@ const formatDate = (value) => new Intl.DateTimeFormat('ko-KR', { month: 'short',
 let projects = [];
 let activeProjectId = localStorage.getItem('hoon-active-project');
 let currentPage = 'home';
-let chat = [{ role: 'assistant', text: '안녕하세요. 현재 이 기기는 오프라인 제작 공간입니다. 프로젝트·장면·작업 목록은 로컬에서 관리할 수 있고, AI 모델은 아직 연결되지 않았어요.' }];
+let activeStudioPane = 'board';
+let selectedSceneId = null;
+let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
+let agentApiStatus = 'checking';
+let agentApiProvider = '확인 중';
+let mediaProviders = { image: false, video: false };
+let activeVideoJob = null;
+let lastGeneratedImage = null;
 let saveTimer;
 
 const seedProjects = () => {
@@ -42,7 +49,7 @@ const seedProjects = () => {
 const statusLabel = { queued: '대기 중', ready: '실행 준비', running: '처리 중', review: '검토 필요', done: '완료', failed: '실패', blocked: '연결 필요', cancelled: '취소됨' };
 const navItems = [
   ['home', '⌂', '대시보드'], ['projects', '▧', '프로젝트'], ['story', '▤', '대본 · 스토리보드'],
-  ['characters', '♙', '캐릭터'], ['queue', '◷', '작업 큐'], ['agent', '✳', 'AI 에이전트'], ['settings', '⚙', '연결 설정']
+  ['characters', '♙', '캐릭터'], ['queue', '◷', '작업 큐'], ['media', '▧', '미디어 생성'], ['agent', '✳', 'AI 에이전트'], ['settings', '⚙', '연결 설정']
 ];
 
 function activeProject() { return projects.find((project) => project.id === activeProjectId) || projects[0]; }
@@ -95,7 +102,7 @@ function taskRow(task, compact = false) {
 function render() {
   const project = activeProject();
   const nav = navItems.map(([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`).join('');
-  const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'agent' ? renderAgent(project) : renderSettings();
+  const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'media' ? renderMedia(project) : currentPage === 'agent' ? renderAgent(project) : renderSettings();
   app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#home" data-page="home"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>ANIMATION STUDIO</small></span></a><div class="workspace-label">WORKSPACE</div><div class="project-switcher"><span class="switcher-dot"></span><span><b>${escapeHtml(project?.title || '프로젝트 선택')}</b><small>로컬 프로젝트</small></span><button aria-label="프로젝트 목록" data-page="projects">⌄</button></div><nav>${nav}</nav><div class="sidebar-bottom"><div class="offline-card"><span class="offline-light"></span><span><b>오프라인 우선 모드</b><small>프로젝트는 이 기기에 저장돼요</small></span></div><button class="nav-link" data-page="settings"><span class="nav-icon">⚙</span>설정</button><div class="profile"><span class="avatar">감</span><span><b>감독 워크스페이스</b><small>로컬 작업공간</small></span><span class="more">···</span></div></div></aside><main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>HOON Studio</span><span>/</span><b>${navItems.find(([key]) => key === currentPage)?.[2] || '대시보드'}</b></div><div class="top-actions"><span class="connection"><i></i><span data-network>확인 중</span></span><span class="save-status"><i>✓</i><span data-save-state>모든 변경사항이 기기에 저장됩니다</span></span><button class="icon-button" data-action="import" title="프로젝트 가져오기">⇧</button><button class="button button-primary button-small" data-action="new-project"><span>＋</span> 새 프로젝트</button></div></header><div class="page-content">${content}</div><footer class="footer-note"><span>HOON Studio · 로컬 제작 공간</span><span>AI 생성 · 미연결 <b>실제 모델 실행 없음</b></span></footer></main></div><input id="import-file" type="file" accept="application/json,.json" hidden /><div id="toast" role="status" class="toast"></div><dialog id="project-dialog" class="modal"><form id="project-form"><div class="modal-heading"><span class="eyebrow">새로운 시작</span><button type="button" class="icon-button" data-action="close-modal">×</button></div><h2>새 프로젝트 만들기</h2><p class="muted">프로젝트 정보는 이 기기에 저장되며 오프라인에서도 수정할 수 있어요.</p><label>작품 제목<input name="title" required maxlength="80" placeholder="예: 별빛을 배달하는 토끼" /></label><label>한 줄 소개<textarea name="description" rows="3" placeholder="어떤 이야기를 만들고 싶나요?"></textarea></label><div class="form-row"><label>장르<input name="genre" placeholder="판타지 · 어드벤처" /></label><label>러닝타임(분)<input name="runtime" type="number" min="1" value="10" /></label></div><label>화면 비율<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>2.39:1</option></select></label><div class="modal-actions"><button type="button" class="button button-quiet" data-action="close-modal">취소</button><button class="button button-primary" type="submit">프로젝트 만들기 <span>→</span></button></div></form></dialog>`;
   updateNetwork();
 }
@@ -130,11 +137,56 @@ function renderQueue(project) {
   return `${pageHeader('WORKFLOW QUEUE', '작업 큐', '로컬 작업과 AI Provider 연결이 필요한 작업을 구분해 확인하세요.', '<button class="button button-primary" data-action="add-task">＋ 작업 등록</button>')}<div class="queue-summary"><span class="badge badge-queued">대기 ${tasks.filter((task) => ['queued', 'ready'].includes(task.status)).length}</span><span class="badge badge-review">검토 ${tasks.filter((task) => task.status === 'review').length}</span><span class="badge badge-blocked">연결 필요 ${tasks.filter((task) => task.status === 'blocked').length}</span><span class="queue-note">작업 등록은 가능하지만 AI 생성은 Provider 연결 전 실행되지 않습니다.</span></div><div class="queue-list">${tasks.map((task) => `<article class="queue-card"><div class="queue-card-top"><span class="task-icon large">${task.kind === '이미지 생성' ? '▧' : task.kind === '시나리오' ? '▤' : '✳'}</span><span class="queue-card-title"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · 등록 ${formatDate(task.updatedAt || now())}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span><button class="icon-button danger-icon" data-action="delete-task" data-id="${escapeHtml(task.id)}" aria-label="작업 삭제">×</button></div><p>${escapeHtml(task.note || '작업 설명 없음')}</p>${task.progress ? `<div class="progress-track"><i style="width:${Math.min(100, task.progress)}%"></i></div>` : ''}<div class="queue-card-bottom"><small>진행률 ${task.progress || 0}% · ${task.status === 'blocked' ? '실행되지 않음' : '로컬 작업 항목'}</small><div>${task.status === 'blocked' || task.status === 'failed' ? `<button class="button button-quiet button-small" data-action="retry-task" data-id="${escapeHtml(task.id)}">다시 확인</button>` : ''}<select class="status-select" data-task-status="${escapeHtml(task.id)}" aria-label="작업 상태"><option value="queued" ${task.status === 'queued' ? 'selected' : ''}>대기 중</option><option value="ready" ${task.status === 'ready' ? 'selected' : ''}>실행 준비</option><option value="review" ${task.status === 'review' ? 'selected' : ''}>검토 필요</option><option value="done" ${task.status === 'done' ? 'selected' : ''}>완료</option><option value="cancelled" ${task.status === 'cancelled' ? 'selected' : ''}>취소됨</option><option value="blocked" ${task.status === 'blocked' ? 'selected' : ''}>연결 필요</option></select></div></div></article>`).join('') || '<div class="empty-inline">등록된 작업이 없습니다.</div>'}</div>`;
 }
 function renderAgent(project) {
-  const messages = chat.map((message) => `<div class="chat-message ${message.role}"><span class="chat-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div><small>${message.role === 'assistant' ? 'HOON 로컬 도우미' : '감독'}</small><p>${escapeHtml(message.text).replace(/\n/g, '<br>')}</p></div></div>`).join('');
-  return `${pageHeader('AI AGENT WORKSPACE', 'AI 에이전트', '프로젝트를 참고하는 대화형 제작 도우미 공간입니다.', '')}<div class="agent-status-banner"><span class="agent-emblem">✳</span><div><b>대화형 AI Provider 미연결</b><p>현재 모델 호출, 도구 실행 및 이미지·영상 생성은 사용할 수 없습니다. 아래 입력창은 로컬 프로젝트 명령만 처리하며, 그 외 요청은 실행되지 않았다고 안내합니다.</p></div><span class="badge badge-blocked">실행 불가</span></div><div class="chat-panel"><div class="chat-context"><span>현재 프로젝트</span><b>${escapeHtml(project?.title || '선택된 프로젝트 없음')}</b><span class="badge badge-local">로컬 데이터만 참조</span></div><div class="chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="chat-form"><div class="chat-suggestions"><button type="button" data-command="프로젝트 목록">프로젝트 목록</button><button type="button" data-command="장면 추가">현재 프로젝트에 장면 추가</button><button type="button" data-command="작업 목록">작업 목록 확인</button></div><div class="chat-input-wrap"><textarea name="message" rows="1" placeholder="예: 장면 추가 · 작업 목록" aria-label="로컬 명령 입력"></textarea><button type="submit" class="send-button" aria-label="보내기">↑</button></div><small>로컬 명령만 작동합니다. 클라우드 AI 응답은 생성되지 않아요.</small></form></div>`;
+  const scenes = project?.scenes || [];
+  const characters = project?.characters || [];
+  if (project && !scenes.some((scene) => scene.id === selectedSceneId)) selectedSceneId = scenes[0]?.id || null;
+  const selected = scenes.find((scene) => scene.id === selectedSceneId) || scenes[0] || null;
+  const index = Math.max(0, scenes.findIndex((scene) => scene.id === selected?.id));
+  const providerLabel = { external: '외부 AI', 'cloudflare-workers-ai': 'Workers AI', none: 'AI 미연결', error: '요청 실패', pending: '응답 생성 중' };
+  const statusTitle = agentApiStatus === 'online' ? '에이전트 API 연결됨' : agentApiStatus === 'checking' ? '연결 확인 중' : 'API 미연결';
+  const statusDescription = agentApiStatus === 'online' ? '프로젝트별 대화 세션 사용 가능' : agentApiStatus === 'checking' ? 'Cloudflare 연결 상태를 확인하고 있어요.' : 'Worker 배포 후 AI 에이전트를 사용할 수 있어요.';
+  const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (providerLabel[message.provider] || 'HOON SHOWRUNNER') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
+  const sceneList = scenes.map((scene, i) => `<button class="mm-scene-row ${scene.id === selected?.id ? 'active' : ''}" data-select-scene="${escapeHtml(scene.id)}"><span class="mm-scene-thumb"><i>${String(i + 1).padStart(2, '0')}</i><b>✦</b></span><span class="mm-scene-copy"><b>${escapeHtml(scene.title || `장면 ${i + 1}`)}</b><small>${escapeHtml(scene.location || scene.mood || '장소 미설정')}</small></span><span class="mm-scene-time">${escapeHtml(scene.duration || '—')}</span></button>`).join('');
+  const cast = characters.slice(0, 5).map((character) => `<div class="mm-cast-chip"><span>${escapeHtml((character.name || '?').slice(0,1))}</span><b>${escapeHtml(character.name)}</b></div>`).join('');
+  const chatPanel = `<section class="mm-pane mm-chat-pane ${activeStudioPane === 'chat' ? 'is-active' : ''}" data-studio-panel="chat"><div class="mm-pane-head"><div><span class="eyebrow">AI SHOWRUNNER</span><h2>제작 어시스턴트</h2></div><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? 'ONLINE' : agentApiStatus === 'checking' ? 'CHECKING' : 'OFFLINE'}</span></div><div class="mm-chat-context"><span class="mm-context-orb">✳</span><div><b>${escapeHtml(project?.title || '프로젝트 미선택')}</b><small>${escapeHtml(statusDescription)}</small></div></div><div class="mm-chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="mm-chat-form"><div class="mm-suggestions"><button type="button" data-command="현재 프로젝트의 전체 스토리 구조를 분석하고 개선점을 제안해 줘.">스토리 분석</button><button type="button" data-command="첫 번째 장면의 대본과 카메라 연출을 구체화해 줘.">장면 구체화</button><button type="button" data-command="캐릭터 설정의 일관성을 점검해 줘.">캐릭터 점검</button></div><div class="mm-composer"><textarea name="message" rows="2" placeholder="작품에 관해 무엇이든 요청하세요..." aria-label="AI 에이전트 메시지"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div><div class="mm-composer-foot"><span>✦ 프로젝트 맥락을 참고해 답변합니다</span><span>Enter ↵</span></div></form></section>`;
+  if (!project) return `${pageHeader('AI FILM WORKSPACE', '제작 스튜디오', '프로젝트를 선택하면 스토리보드와 AI 제작 어시스턴트가 열립니다.', '<button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button>')}<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>`;
+  return `<div class="mm-studio">
+    <header class="mm-studio-top"><div class="mm-title-block"><span class="eyebrow">HOON AI · CREATIVE PRODUCTION SUITE</span><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(project.genre || '장르 미정')} <i>·</i> ${escapeHtml(project.ratio || '16:9')} <i>·</i> ${scenes.length}개 장면</p></div><div class="mm-top-controls"><span class="mm-save-indicator"><i></i> 자동 저장</span><button class="button button-quiet button-small" data-page="story">대본 편집</button><button class="button button-primary button-small" data-action="add-scene">＋ 장면 추가</button></div></header>
+    <nav class="mm-mobile-tabs" aria-label="스튜디오 패널"><button data-pane="board" class="${activeStudioPane === 'board' ? 'active' : ''}">스토리보드</button><button data-pane="preview" class="${activeStudioPane === 'preview' ? 'active' : ''}">미리보기</button><button data-pane="chat" class="${activeStudioPane === 'chat' ? 'active' : ''}">AI 어시스턴트</button></nav>
+    <div class="mm-studio-grid">
+      <aside class="mm-pane mm-left-pane ${activeStudioPane === 'board' ? 'is-active' : ''}" data-studio-panel="board"><div class="mm-pane-head"><div><span class="eyebrow">PROJECT CONTENT</span><h2>스토리보드</h2></div><span class="count">${scenes.length}</span></div><div class="mm-section-label">SCENES <button data-action="add-scene">＋ 추가</button></div><div class="mm-scene-list">${sceneList || '<div class="mm-empty">장면을 추가해 제작을 시작하세요.</div>'}</div><div class="mm-cast-section"><div class="mm-section-label">CHARACTER BOARD <button data-page="characters">관리 ↗</button></div><div class="mm-cast-list">${cast || '<span class="mm-empty">등록된 캐릭터가 없습니다.</span>'}</div></div><div class="mm-left-foot"><span>PROJECT DATA</span><b>${escapeHtml(project.style || '제작 스타일 미설정')}</b></div></aside>
+      <section class="mm-pane mm-preview-pane ${activeStudioPane === 'preview' ? 'is-active' : ''}" data-studio-panel="preview"><div class="mm-pane-head"><div><span class="eyebrow">ANIMATIC CANVAS</span><h2>장면 미리보기</h2></div><span class="badge badge-local">${escapeHtml(project.ratio || '16:9')}</span></div><div class="mm-preview-stage"><div class="mm-preview-frame"><div class="mm-frame-sky"></div><div class="mm-frame-hill"></div><div class="mm-frame-moon">✦</div><div class="mm-frame-subject">${escapeHtml((characters[0]?.name || 'H').slice(0,1))}</div><div class="mm-frame-caption"><span>SCENE ${String(index + 1).padStart(2, '0')}</span><b>${escapeHtml(selected?.title || '장면을 선택하세요')}</b></div><div class="mm-frame-grain"></div></div></div><div class="mm-preview-controls"><button class="icon-button" data-select-scene="${escapeHtml(scenes[Math.max(0,index - 1)]?.id || '')}" aria-label="이전 장면">‹</button><button class="mm-play-button" type="button" disabled title="실제 애니메틱 재생은 후속 구현 예정">▶</button><button class="icon-button" data-select-scene="${escapeHtml(scenes[Math.min(scenes.length - 1,index + 1)]?.id || '')}" aria-label="다음 장면">›</button><span>정지 미리보기 · ${index + 1} / ${Math.max(1,scenes.length)}</span><button class="text-button" data-page="story">씬 편집 ↗</button></div><div class="mm-scene-inspector"><div class="mm-inspector-title"><div><span class="eyebrow">SELECTED SCENE</span><h3>${escapeHtml(selected?.title || '선택된 장면 없음')}</h3></div><span class="badge badge-planned">기획 중</span></div><div class="mm-inspector-grid"><div><small>장소</small><b>${escapeHtml(selected?.location || '미설정')}</b></div><div><small>분위기</small><b>${escapeHtml(selected?.mood || '미설정')}</b></div><div><small>카메라</small><b>${escapeHtml(selected?.camera || '연출 미설정')}</b></div></div><p>${escapeHtml(selected?.description || '장면 설명이 아직 없습니다.')}</p>${selected?.dialogue ? `<blockquote>${escapeHtml(selected.dialogue)}</blockquote>` : ''}</div><div class="mm-timeline"><div class="mm-timeline-head"><b>SCENE TIMELINE</b><span>${scenes.length} CUTS</span></div><div class="mm-timeline-track">${scenes.map((scene,i)=>`<button data-select-scene="${escapeHtml(scene.id)}" class="${scene.id === selected?.id ? 'active' : ''}"><i>${String(i+1).padStart(2,'0')}</i><b>${escapeHtml(scene.title || '장면')}</b></button>`).join('') || '<span class="mm-empty">장면 없음</span>'}</div></div></section>
+      ${chatPanel}
+    </div><div class="mm-statusbar"><span><i></i> ${statusTitle}</span><span>현재는 기획·스토리보드 중심 MVP · 이미지/영상 생성 미연결</span><button data-page="queue">작업 큐 확인 ↗</button></div>
+  </div>`;
 }
+
+function renderMedia(project) {
+  if (!project) return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
+  const scenes = project.scenes || [];
+  const selected = scenes.find((scene) => scene.id === selectedSceneId) || scenes[0];
+  const prompt = selected && selected.imagePrompt || [project.style, selected && selected.description, selected && selected.location].filter(Boolean).join(', ');
+  const sceneImage = selected && selected.generatedImage || lastGeneratedImage;
+  return `${pageHeader('GENERATIVE MEDIA LAB', '이미지 · 영상 생성', '장면별 스틸 이미지를 만들고 LTX Video로 영상 생성 작업을 요청합니다.', '')}
+  <div class="media-provider-strip"><span><i class="${mediaProviders.image ? 'online' : ''}"></i><b>이미지</b> ${mediaProviders.image ? 'Workers AI 연결됨' : 'Workers AI 바인딩 확인 필요'}</span><span><i class="${mediaProviders.video ? 'online' : ''}"></i><b>영상</b> ${mediaProviders.video ? 'fal.ai 연결됨' : 'FAL_KEY Secret 필요'}</span></div>
+  <div class="media-grid">
+    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">01 · IMAGE GENERATION</span><span class="badge ${mediaProviders.image ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.image ? 'READY' : 'SETUP REQUIRED'}</span></div><h2>스토리보드 스틸 이미지</h2><p class="muted">Cloudflare Workers AI의 FLUX 모델로 이미지를 생성합니다.</p>
+      <form id="media-image-form"><label>대상 장면<select name="sceneId"><option value="">장면에 연결하지 않음</option>${scenes.map((scene) => `<option value="${escapeHtml(scene.id)}" ${scene.id === selected?.id ? 'selected' : ''}>${escapeHtml(scene.title)}</option>`).join('')}</select></label><label>이미지 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="구도, 캐릭터 외형, 조명, 배경, 그림체를 구체적으로 입력하세요.">${escapeHtml(prompt)}</textarea></label><div class="media-hint">기본 출력: FLUX Schnell 모델 기본 해상도 · 프롬프트 기반</div><button class="button button-primary" type="submit" ${mediaProviders.image ? '' : 'disabled'}>✦ 이미지 생성</button></form>
+      <div id="media-image-result" class="media-result">${sceneImage ? `<img src="${sceneImage}" alt="최근 생성된 스틸 이미지"><a href="${sceneImage}" download="hoon-storyboard.jpg">이미지 저장</a>` : '<div class="media-placeholder">생성한 이미지가 여기에 표시됩니다.</div>'}</div></section>
+    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">02 · VIDEO GENERATION</span><span class="badge ${mediaProviders.video ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.video ? 'READY' : 'SETUP REQUIRED'}</span></div><h2>LTX Video 장면 생성</h2><p class="muted">fal.ai의 LTX Video 큐에 영상 생성 작업을 제출합니다. 사용량에 따라 비용이 발생할 수 있습니다.</p>
+      <form id="media-video-form"><input type="hidden" name="sceneId" value="${escapeHtml(selected?.id || '')}"><label>영상 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="카메라 움직임, 캐릭터 동작, 배경 움직임을 입력하세요.">${escapeHtml([selected?.description, selected?.camera, project.style].filter(Boolean).join('. '))}</textarea></label><div class="media-hint">${sceneImage ? '선택한 장면의 생성 이미지를 첫 프레임으로 사용해 이미지→영상으로 변환합니다.' : '선택 장면에 생성 이미지가 없으면 텍스트→영상으로 생성합니다.'}</div><div class="media-hint">기본 출력: 16:9 · LTX Video · 텍스트 기반 생성</div><button class="button button-primary" type="submit" ${mediaProviders.video ? '' : 'disabled'}>▶ 영상 생성 요청</button></form>
+      <div id="media-video-result" class="media-result">${activeVideoJob ? `<p>작업 ID: ${escapeHtml(activeVideoJob.requestId)}</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>` : '<div class="media-placeholder">영상 생성 결과가 여기에 표시됩니다.</div>'}</div></section>
+  </div><div class="media-footnote">이미지는 Workers AI 계정 활성화 및 사용량 한도가 필요합니다. 영상은 Worker Secret FAL_KEY와 fal.ai 계정이 필요합니다. API 키는 브라우저에 저장하지 않습니다. 미디어 라이브러리와 영상 편집 타임라인은 아직 후속 작업입니다.</div>`;
+}
+
 function renderSettings() {
-  return `${pageHeader('PROVIDERS & STORAGE', '연결 설정', '외부 서비스 연결 상태와 현재 데이터 저장 방식을 확인하세요.', '')}<div class="settings-grid"><section class="panel settings-panel"><span class="eyebrow">AI PROVIDERS</span><h2>AI 연결 상태</h2><p class="muted">API 키를 브라우저에 입력하거나 저장하지 않습니다. 서버 측 Provider를 구현한 뒤 연결할 수 있어요.</p>${[['대화형 AI', '기획 · 대본 생성'], ['이미지 생성', '캐릭터 · 스틸 이미지'], ['영상 생성', '이미지 기반 장면 영상'], ['음성 합성', '캐릭터 음성 · 내레이션'], ['HOON Worker / Ollama', 'PC 렌더링 · 로컬 엔진']].map(([name, detail]) => `<div class="provider-row"><span class="provider-dot"></span><span><b>${name}</b><small>${detail}</small></span><span class="badge badge-blocked">미연결</span></div>`).join('')}</section><section class="panel settings-panel"><span class="eyebrow">LOCAL-FIRST STORAGE</span><h2>데이터 및 오프라인</h2><div class="storage-info"><div><span>프로젝트 저장소</span><b>IndexedDB · 이 브라우저</b></div><div><span>앱 오프라인 캐시</span><b data-pwa-status>확인 중</b></div><div><span>클라우드 동기화</span><b>미구현</b></div><div><span>AI 추론</span><b>Provider 미연결</b></div></div><p class="helper-note">프로젝트 백업은 프로젝트 탭의 JSON 내보내기/가져오기를 이용하세요. 브라우저 데이터 삭제 전 백업을 권장합니다.</p><div class="setting-actions"><button class="button button-quiet" data-action="export-all">⇩ 전체 프로젝트 백업</button><button class="button button-quiet" data-action="import">⇧ 백업 가져오기</button></div></section></div><section class="panel roadmap"><span class="eyebrow">IMPLEMENTATION STATUS</span><h2>현재 구현 범위</h2><div class="roadmap-grid"><span><i class="roadmap-done">✓</i>대시보드 · 프로젝트 생성/관리</span><span><i class="roadmap-done">✓</i>IndexedDB 저장 · JSON 백업</span><span><i class="roadmap-done">✓</i>오프라인 캐시 · 네트워크 표시</span><span><i class="roadmap-done">✓</i>대본 장면 · 캐릭터 메모 · 작업 큐</span><span><i class="roadmap-next">2</i>서버 기반 AI Provider · 도구 실행</span><span><i class="roadmap-next">3</i>미디어 생성 · 모션 · 타임라인 렌더링</span></div></section>`;
+  return `${pageHeader('PROVIDERS & STORAGE', '연결 설정', 'API 키는 서버 비밀 값으로만 관리합니다. 브라우저 코드에 넣지 마세요.', '')}<div class="settings-grid"><section class="panel settings-panel"><span class="eyebrow">AI PROVIDERS</span><h2>AI 연결 상태</h2>
+  <div class="provider-row"><span class="provider-dot"></span><span><b>대화형 AI · Workers AI</b><small>Cloudflare AI 바인딩</small></span><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? '확인됨' : '확인 필요'}</span></div>
+  <div class="provider-row"><span class="provider-dot"></span><span><b>이미지 생성 · FLUX Schnell</b><small>Cloudflare Workers AI</small></span><span class="badge ${mediaProviders.image ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.image ? '연결됨' : '미연결'}</span></div>
+  <div class="provider-row"><span class="provider-dot"></span><span><b>영상 생성 · LTX Video</b><small>fal.ai Queue API</small></span><span class="badge ${mediaProviders.video ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.video ? '연결됨' : 'Secret 필요'}</span></div>
+  <div class="provider-row"><span class="provider-dot"></span><span><b>음성 합성</b><small>캐릭터 음성 · 내레이션</small></span><span class="badge badge-blocked">후속 구현</span></div></section>
+  <section class="panel settings-panel"><span class="eyebrow">LOCAL-FIRST STORAGE</span><h2>데이터 및 오프라인</h2><div class="storage-info"><div><span>프로젝트 저장소</span><b>IndexedDB · 이 브라우저</b></div><div><span>클라우드 동기화</span><b>미구현</b></div><div><span>이미지 결과</span><b>브라우저 로컬</b></div><div><span>영상 결과</span><b>Provider 결과 URL</b></div></div><p class="helper-note">프로젝트 백업은 프로젝트 탭의 JSON 내보내기를 이용하세요. 브라우저 데이터 삭제 전 백업을 권장합니다.</p><div class="setting-actions"><button class="button button-quiet" data-action="export-all">⇩ 전체 프로젝트 백업</button><button class="button button-quiet" data-action="import">⇧ 백업 가져오기</button></div></section></div>
+  <section class="panel roadmap"><span class="eyebrow">IMPLEMENTATION STATUS</span><h2>현재 구현 범위</h2><div class="roadmap-grid"><span><i class="roadmap-done">✓</i>프로젝트 · 대본 · 캐릭터 관리</span><span><i class="roadmap-done">✓</i>로컬 저장 · JSON 백업</span><span><i class="roadmap-done">✓</i>대화형 AI API 기초</span><span><i class="roadmap-done">✓</i>FLUX 이미지 생성 API</span><span><i class="roadmap-done">✓</i>LTX Video 비동기 작업 API</span><span><i class="roadmap-next">6</i>타임라인 · 모션 · 음성 · 클라우드 미디어 보관</span></div></section>`;
 }
 function updateNetwork() {
   const output = document.querySelector('[data-network]');
@@ -220,18 +272,103 @@ function localCommand(message) {
   if (/^(도움말|help)$/.test(normalized)) return '사용 가능한 로컬 명령: “프로젝트 목록”, “작업 목록”, “장면 추가”. 대본 자동 작성이나 이미지·영상 생성은 AI Provider 미연결로 실행할 수 없습니다.';
   return '이 요청은 로컬 명령 범위를 벗어납니다. 대화형 AI Provider가 연결되지 않아 대본 생성, 분석, 이미지·영상 생성은 실행하지 않았어요. “도움말”을 입력하면 현재 가능한 로컬 명령을 볼 수 있습니다.';
 }
-function sendChat(message) {
-  if (!message.trim()) return;
-  chat.push({ role: 'user', text: message.trim() });
-  const reply = localCommand(message.trim());
-  chat.push({ role: 'assistant', text: reply });
+async function generateSceneImage(form) {
+  const data = new FormData(form); const prompt = String(data.get('prompt') || '').trim(); if (!prompt) return toast('이미지 프롬프트를 입력해 주세요.', 'error');
+  const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = '이미지 생성 중…';
+  try {
+    const response = await fetch('/api/media/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, imageData: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage || '' }) }); const result = await response.json();
+    if (!response.ok) throw new Error(result.error || result.detail || '이미지 생성 실패');
+    lastGeneratedImage = 'data:' + (result.mimeType || 'image/jpeg') + ';base64,' + result.image;
+    const target = document.querySelector('#media-image-result'); if (target) target.innerHTML = '<img src="' + lastGeneratedImage + '" alt="생성된 스토리보드 이미지"><a href="' + lastGeneratedImage + '" download="hoon-storyboard.jpg">이미지 저장</a>';
+    const sceneId = String(data.get('sceneId') || ''); const scene = activeProject()?.scenes?.find((item) => item.id === sceneId);
+    if (scene) { scene.generatedImage = lastGeneratedImage; scene.imagePrompt = prompt; await persist(); }
+    mediaProviders.image = true; toast('이미지 생성이 완료됐어요.');
+  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.image; button.textContent = '✦ 이미지 생성'; } }
+}
+
+async function requestSceneVideo(form) {
+  const data = new FormData(form); const prompt = String(data.get('prompt') || '').trim(); if (!prompt) return toast('영상 프롬프트를 입력해 주세요.', 'error');
+  const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = '요청 제출 중…';
+  try {
+    const response = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) }); const result = await response.json();
+    if (!response.ok) throw new Error(result.error || result.detail || '영상 생성 요청 실패');
+    activeVideoJob = { requestId: result.requestId, status: result.status, model: result.model, prompt, mode: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage ? 'image' : 'text' };
+    const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<p>작업이 접수됐어요. ID: ' + escapeHtml(result.requestId) + '</p><p class="muted">상태: ' + escapeHtml(result.status) + '</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
+    mediaProviders.video = true; toast('영상 생성 작업을 접수했어요. 완료까지 시간이 걸릴 수 있어요.');
+  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.video; button.textContent = '▶ 영상 생성 요청'; } }
+}
+
+async function checkSceneVideo() {
+  if (!activeVideoJob?.requestId) return toast('확인할 영상 작업이 없습니다.', 'error');
+  const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<div class="media-placeholder">영상 상태를 확인하고 있어요…</div>';
+  try {
+    const response = await fetch('/api/media/video/' + encodeURIComponent(activeVideoJob.requestId) + (activeVideoJob.mode === 'image' ? '?mode=image' : '')); const result = await response.json(); if (!response.ok) throw new Error(result.error || '상태 확인 실패');
+    activeVideoJob.status = result.status;
+    if (result.status === 'COMPLETED' && result.videoUrl) {
+      if (target) target.innerHTML = '<video controls playsinline src="' + escapeHtml(result.videoUrl) + '"></video><a href="' + escapeHtml(result.videoUrl) + '" target="_blank" rel="noopener">영상 열기 / 저장</a>';
+      const project = activeProject(); if (project) { project.tasks ||= []; project.tasks.unshift({ id: id(), title: 'LTX Video 생성 결과', kind: '영상 생성', status: 'review', progress: 100, note: 'fal.ai 결과 링크 생성 완료', resultUrl: result.videoUrl, updatedAt: now() }); await persist(project); }
+      toast('영상 생성이 완료됐어요.');
+    } else if (target) { target.innerHTML = '<p>현재 상태: ' + escapeHtml(result.status || 'IN_PROGRESS') + '</p><button class="button button-quiet" data-action="check-video">다시 확인</button>'; toast('아직 영상 생성 중이에요.'); }
+  } catch (error) { if (target) target.innerHTML = '<p class="media-error">' + escapeHtml(error.message) + '</p><button class="button button-quiet" data-action="check-video">다시 시도</button>'; toast(error.message, 'error'); }
+}
+
+async function sendChat(message) {
+  const text = String(message || '').trim();
+  if (!text) return;
+  chat.push({ role: 'user', text });
+  chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
   render();
-  document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
+  const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
+  scrollChat();
+  const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
+  if (isLocalCommand) {
+    chat.pop();
+    chat.push({ role: 'assistant', text: localCommand(text), provider: 'none' });
+    render();
+    scrollChat();
+    return;
+  }
+  try {
+    const project = activeProject();
+    if (!project) throw new Error('먼저 프로젝트를 선택하거나 새로 만들어 주세요.');
+    const response = await fetch('/api/agent/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        projectId: project.id,
+        message: text,
+        project: {
+          title: project.title,
+          description: project.description,
+          genre: project.genre,
+          style: project.style,
+          scenes: project.scenes || [],
+          characters: project.characters || []
+        }
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `에이전트 API 오류(${response.status})`);
+    agentApiStatus = 'online';
+    agentApiProvider = result.provider || 'none';
+    chat.pop();
+    chat.push({ role: 'assistant', text: result.reply || '응답이 비어 있습니다.', provider: result.provider || 'none' });
+  } catch (error) {
+    chat.pop();
+    const reply = `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
+    chat.push({ role: 'assistant', text: reply, provider: 'error' });
+  }
+  render();
+  scrollChat();
 }
 
 app.addEventListener('click', async (event) => {
   const pageButton = event.target.closest('[data-page]');
   if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; render(); return; }
+  const paneButton = event.target.closest('[data-pane]');
+  if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); return; }
+  const sceneButton = event.target.closest('[data-select-scene]');
+  if (sceneButton) { selectedSceneId = sceneButton.dataset.selectScene; render(); return; }
   const command = event.target.closest('[data-command]');
   if (command) { sendChat(command.dataset.command); return; }
   const button = event.target.closest('[data-action]');
@@ -261,6 +398,7 @@ app.addEventListener('click', async (event) => {
   if (action === 'delete-task') {
     const project = activeProject(); project.tasks = (project.tasks || []).filter((task) => task.id !== button.dataset.id); scheduleSave(); render(); toast('작업을 삭제했어요.');
   }
+  if (action === 'check-video') { checkSceneVideo(); return; }
   if (action === 'retry-task') {
     const task = activeProject()?.tasks?.find((item) => item.id === button.dataset.id);
     if (task) { task.status = 'blocked'; task.progress = 0; task.note = 'Provider 미연결 상태를 확인했습니다. 작업은 실행되지 않았습니다.'; scheduleSave(); render(); toast('Provider 연결 전이라 실행할 수 없어요.', 'error'); }
@@ -269,6 +407,8 @@ app.addEventListener('click', async (event) => {
 app.addEventListener('submit', (event) => {
   if (event.target.id === 'project-form') { event.preventDefault(); newProject(event.target); }
   if (event.target.id === 'chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; sendChat(message); }
+  if (event.target.id === 'media-image-form') { event.preventDefault(); generateSceneImage(event.target); }
+  if (event.target.id === 'media-video-form') { event.preventDefault(); requestSceneVideo(event.target); }
 });
 app.addEventListener('input', (event) => {
   const field = event.target;
@@ -310,6 +450,7 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
     render();
+    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; const project = activeProject(); if (project) fetch(`/api/agent/history?projectId=${encodeURIComponent(project.id)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent') render(); } }).catch(() => {}); if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {

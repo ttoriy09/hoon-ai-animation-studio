@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoon-studio-shell-v1';
+const CACHE_NAME = 'hoon-studio-shell-v2';
 const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

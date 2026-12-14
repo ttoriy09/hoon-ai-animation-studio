@@ -1,0 +1,159 @@
+import { AgentSession } from "./session.js";
+
+export { AgentSession };
+
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
+  status,
+  headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }
+});
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get("origin") || "";
+  const allowed = env.ALLOWED_ORIGIN || "";
+  const headers = { "vary": "Origin" };
+  if (allowed && origin === allowed) {
+    headers["access-control-allow-origin"] = origin;
+    headers["access-control-allow-headers"] = "content-type, authorization";
+    headers["access-control-allow-methods"] = "GET, POST, OPTIONS";
+  }
+  return headers;
+}
+
+export default {
+  async fetch(request, env) {
+    const headers = corsHeaders(request, env);
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      return json({
+        ok: true,
+        service: "hoon-agent-api",
+        agent: "session-orchestrator",
+        providers: {
+          workersAI: Boolean(env.AI),
+          external: Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL),
+          image: Boolean(env.AI && env.MEDIA_GENERATION_ENABLED === "true"),
+          video: Boolean(env.FAL_KEY && env.MEDIA_GENERATION_ENABLED === "true")
+        }
+      }, 200, headers);
+    }
+
+    if (url.pathname === "/api/media/image" && request.method === "POST") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능은 보안 설정 후 활성화해야 합니다. Cloudflare Access로 Worker 접근을 보호한 뒤 MEDIA_GENERATION_ENABLED=true로 설정하세요." }, 403, headers);
+      if (!env.AI) return json({ error: "Cloudflare Workers AI 바인딩이 설정되지 않았습니다." }, 503, headers);
+      let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
+      const prompt = String(body.prompt || "").trim();
+      if (!prompt || prompt.length > 1800) return json({ error: "이미지 프롬프트는 1~1800자여야 합니다." }, 400, headers);
+      try {
+        const result = await env.AI.run(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
+        const image = result && (result.image || (result.result && result.result.image));
+        if (typeof image !== "string" || !image) throw new Error("모델이 이미지 데이터를 반환하지 않았습니다.");
+        return json({ ok: true, provider: "cloudflare-workers-ai", mimeType: "image/jpeg", image }, 200, headers);
+      } catch (error) { return json({ error: "이미지 생성에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+    }
+
+    if (url.pathname === "/api/media/video" && request.method === "POST") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능은 보안 설정 후 활성화해야 합니다. Cloudflare Access로 Worker 접근을 보호한 뒤 MEDIA_GENERATION_ENABLED=true로 설정하세요." }, 403, headers);
+      if (!env.FAL_KEY) return json({ error: "영상 생성 Provider 키가 설정되지 않았습니다. Worker Secret FAL_KEY가 필요합니다." }, 503, headers);
+      let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
+      const prompt = String(body.prompt || "").trim();
+      if (!prompt || prompt.length > 1800) return json({ error: "영상 프롬프트는 1~1800자여야 합니다." }, 400, headers);
+      const imageData = typeof body.imageData === "string" ? body.imageData : "";
+      if (imageData && (!imageData.startsWith("data:image/") || imageData.length > 12000000)) return json({ error: "참조 이미지는 이미지 Data URI 형식이며 9MB 이하여야 합니다." }, 400, headers);
+      const model = imageData ? String(env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video");
+      try {
+        const input = { prompt: prompt, num_inference_steps: 30, guidance_scale: 3, enable_safety_checker: true };
+        if (imageData) input.image_url = imageData;
+        const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(30000) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return json({ error: "영상 생성 요청이 거절되었습니다.", detail: data.detail || data.message || response.statusText }, response.status, headers);
+        if (!data.request_id) return json({ error: "영상 Provider가 작업 ID를 반환하지 않았습니다." }, 502, headers);
+        return json({ ok: true, provider: "fal-ltx-video", model: model, requestId: data.request_id, status: "IN_QUEUE" }, 202, headers);
+      } catch (error) { return json({ error: "영상 생성 요청 중 네트워크 오류가 발생했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+    }
+
+    const videoMatch = url.pathname.startsWith("/api/media/video/") ? url.pathname.slice("/api/media/video/".length).match(/^([a-zA-Z0-9_-]{8,160})$/) : null;
+    if (videoMatch && request.method === "GET") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다." }, 403, headers);
+      if (!env.FAL_KEY) return json({ error: "FAL_KEY가 설정되지 않았습니다." }, 503, headers);
+      const mode = url.searchParams.get("mode") === "image" ? "image" : "text";
+      const model = String(mode === "image" ? (env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : (env.FAL_VIDEO_MODEL || "fal-ai/ltx-video")).replace(/[^a-zA-Z0-9/_-]/g, "");
+      const requestId = videoMatch[1];
+      try {
+        const base = "https://queue.fal.run/" + model + "/requests/" + requestId;
+        const statusResponse = await fetch(base + "/status", { headers: { authorization: "Key " + env.FAL_KEY }, signal: AbortSignal.timeout(15000) });
+        const statusData = await statusResponse.json().catch(() => ({}));
+        if (!statusResponse.ok) return json({ error: "영상 작업 상태를 확인하지 못했습니다.", detail: statusData.detail || statusResponse.statusText }, statusResponse.status, headers);
+        if (statusData.status !== "COMPLETED") return json({ ok: true, status: statusData.status || "IN_PROGRESS" }, 200, headers);
+        const resultResponse = await fetch(base, { headers: { authorization: "Key " + env.FAL_KEY }, signal: AbortSignal.timeout(20000) });
+        const resultData = await resultResponse.json().catch(() => ({}));
+        if (!resultResponse.ok) return json({ error: "완성된 영상 결과를 가져오지 못했습니다." }, 502, headers);
+        const videoUrl = resultData.video && resultData.video.url || resultData.videos && resultData.videos[0] && resultData.videos[0].url;
+        return json({ ok: true, status: "COMPLETED", videoUrl: videoUrl || null, provider: "fal-ltx-video" }, 200, headers);
+      } catch (error) { return json({ error: "영상 상태 조회에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+    }
+    if (url.pathname === "/api/agent/chat" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch {
+        return json({ error: "요청 본문은 올바른 JSON이어야 합니다." }, 400, headers);
+      }
+      const projectId = String(body.projectId || "").trim();
+      const message = String(body.message || "").trim();
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) {
+        return json({ error: "projectId 형식이 올바르지 않습니다." }, 400, headers);
+      }
+      if (!message || message.length > 4000) {
+        return json({ error: "메시지는 1~4000자여야 합니다." }, 400, headers);
+      }
+      const sessionId = env.AGENT_SESSIONS.idFromName(projectId);
+      const session = env.AGENT_SESSIONS.get(sessionId);
+      const response = await session.fetch("https://agent-session/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          message,
+          project: sanitizeProject(body.project),
+          reset: Boolean(body.reset)
+        })
+      });
+      const result = await response.json().catch(() => ({ error: "에이전트 응답을 읽지 못했습니다." }));
+      return json(result, response.status, headers);
+    }
+
+    if (url.pathname === "/api/agent/history" && request.method === "GET") {
+      const projectId = String(url.searchParams.get("projectId") || "").trim();
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) {
+        return json({ error: "projectId 형식이 올바르지 않습니다." }, 400, headers);
+      }
+      const session = env.AGENT_SESSIONS.get(env.AGENT_SESSIONS.idFromName(projectId));
+      const response = await session.fetch("https://agent-session/history");
+      return json(await response.json(), response.status, headers);
+    }
+
+    if (url.pathname.startsWith("/api/")) return json({ error: "요청한 API 경로를 찾을 수 없습니다." }, 404, headers);
+    return env.ASSETS.fetch(request);
+  }
+};
+
+function sanitizeProject(project) {
+  if (!project || typeof project !== "object") return null;
+  const pick = (value, max = 500) => String(value || "").slice(0, max);
+  return {
+    title: pick(project.title, 120),
+    description: pick(project.description, 1200),
+    genre: pick(project.genre, 100),
+    style: pick(project.style, 200),
+    scenes: Array.isArray(project.scenes) ? project.scenes.slice(0, 30).map((scene) => ({
+      title: pick(scene?.title, 120),
+      description: pick(scene?.description, 600),
+      dialogue: pick(scene?.dialogue, 600),
+      location: pick(scene?.location, 120)
+    })) : [],
+    characters: Array.isArray(project.characters) ? project.characters.slice(0, 20).map((character) => ({
+      name: pick(character?.name, 80),
+      personality: pick(character?.personality, 250),
+      appearance: pick(character?.appearance, 300)
+    })) : []
+  };
+}

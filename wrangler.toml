@@ -1,0 +1,25 @@
+name = "hoon-ai-animation-studio"
+main = "worker/src/index.js"
+compatibility_date = "2026-12-14"
+
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "AGENT_SESSIONS"
+class_name = "AgentSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AgentSession"]
+
+[vars]
+WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
+FAL_VIDEO_MODEL = "fal-ai/ltx-video"
