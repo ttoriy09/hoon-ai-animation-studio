@@ -508,11 +508,11 @@ async function sendChat(message, attachments = []) {
 
 async function buildStoryboardFromIdea(form, fromChat = false) {
   const project = activeProject();
-  if (!project) return toast('먼저 프로젝트를 만들어 주세요.', 'error');
+  if (!project) { finishAgentWork('먼저 프로젝트를 선택해 주세요.'); return toast('먼저 프로젝트를 만들어 주세요.', 'error'); }
   const idea = String(typeof form === 'string' ? form : new FormData(form).get('idea') || '').trim();
-  if (!idea) return toast('스토리나 키워드를 입력해 주세요.', 'error');
+  if (!idea) { finishAgentWork('스토리나 키워드를 입력해 주세요.'); return toast('스토리나 키워드를 입력해 주세요.', 'error'); }
   clearTimeout(agentWorkTimer);
-  updateAgentWork('스토리 분석', 18, '원안과 프로젝트 설정을 정리합니다.');
+  updateAgentWork('스토리 분석', fromChat ? 30 : 18, '원안과 프로젝트 설정을 정리합니다.');
   const button = typeof form === 'string' ? null : form.querySelector('button[type="submit"]');
   if (button) { button.disabled = true; button.textContent = 'AI가 스토리를 분석하고 있어요…'; }
   project.storyIdea = idea; await persist(project);
