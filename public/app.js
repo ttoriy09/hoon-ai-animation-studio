@@ -18,6 +18,8 @@ let chat = [{ role: 'assistant', text: '안녕하세요. 어떤 이야기를 만
 let chatThreads = (() => { try { return JSON.parse(localStorage.getItem('hoon-chat-threads') || '[]'); } catch { return []; } })();
 let activeChatThreadId = localStorage.getItem('hoon-active-chat-thread') || null;
 let canvasTab = 'storyboard';
+let showChatHistory = false;
+let showChatCanvas = false;
 let agentApiStatus = 'checking';
 let agentApiProvider = '확인 중';
 let mediaProviders = { image: false, video: false };
@@ -180,12 +182,30 @@ function renderAgent(project) {
   const characterCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">CHARACTERS</span><h3>캐릭터 보드</h3><p>이 프로젝트에서 직접 지정한 등장인물입니다.</p></div><button class="button button-quiet button-small" data-action="add-character" ${project ? '' : 'disabled'}>＋ 캐릭터 추가</button></div><div class="canvas-list">${characters.length ? characters.map(character=>`<article class="canvas-list-card character-canvas-card"><span class="canvas-character-avatar">${escapeHtml((character.name || '?').slice(0,1))}</span><div><b>${escapeHtml(character.name || '이름 미정')}</b><p>${escapeHtml(character.personality || '성격 미설정')}</p><small>${escapeHtml(character.appearance || '외형 미설정')}</small></div></article>`).join('') : '<div class="canvas-empty">기본 캐릭터는 제공하지 않습니다. 스토리에서 캐릭터를 생성하거나 직접 추가하세요.</div>'}</div></div>`;
   const canvasContent = canvasTab === 'scenes' ? sceneCanvas : canvasTab === 'characters' ? characterCanvas : storyboardCanvas;
   return `<main class="agent-fullscreen">
-    <header class="agent-fullscreen-head"><div><span class="eyebrow">HOON AI · FULLSCREEN CREATIVE SESSION</span><h1>AI Agent Workspace</h1><p>${escapeHtml(project?.title || '프로젝트 미선택')} · 대화와 제작 캔버스를 한 화면에서 관리합니다.</p></div><div class="agent-head-actions"><span class="agent-live-pill ${agentApiStatus}">${agentApiStatus === 'online' ? 'AI CONNECTED' : agentApiStatus === 'checking' ? 'CONNECTING' : 'CHECK CONNECTION'}</span><button class="button button-quiet button-small" data-page="home">← 대시보드</button><button class="button button-primary button-small" data-action="new-project">＋ 프로젝트</button></div></header>
-    <div class="agent-workspace-grid">
-      <aside class="agent-thread-rail"><div class="thread-rail-head"><div><span class="eyebrow">CHAT HISTORY</span><h2>채팅 목록</h2></div><button class="thread-new-button" data-chat-new aria-label="새 채팅">＋</button></div><div class="chat-thread-list">${threads || '<p class="canvas-empty">대화가 없습니다.</p>'}</div><div class="thread-rail-foot">대화는 이 브라우저에 자동 저장됩니다.</div></aside>
-      <section class="agent-chat-full"><div class="agent-chat-title"><div><span class="eyebrow">AI CREATIVE PARTNER</span><h2>${escapeHtml(chatThreads.find((thread)=>thread.id===activeChatThreadId)?.title || '새 대화')}</h2></div><span class="agent-model-label">${agentApiStatus === 'online' ? 'LIVE MODEL' : 'MODEL STATUS UNKNOWN'}</span></div><div class="agent-chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="agent-chat-composer"><div class="chat-composer-tools"><button type="button" class="button button-quiet button-small" data-action="attach-chat-file">＋ 파일 첨부</button><span>TXT · MD · JSON · CSV · PDF · 이미지</span></div><div id="chat-pending-files"></div><input id="chat-attachment-input" type="file" accept=".txt,.md,.json,.csv,.pdf,.png,.jpg,.jpeg,.webp" multiple hidden><textarea name="message" rows="2" maxlength="12000" placeholder="스토리·대본·이미지·영상 제작을 자연어로 요청하세요…" aria-label="AI 에이전트에게 메시지 보내기"></textarea><button type="submit" aria-label="메시지 보내기">보내기 ↑</button></form><div class="agent-chat-foot"><span>✦ 프로젝트 맥락을 참고합니다</span><span>Enter로 전송하지 않고 버튼을 눌러 보내세요.</span></div></section>
-      <aside class="agent-canvas"><div class="agent-canvas-top"><div><span class="eyebrow">CANVAS</span><h2>Canvas</h2></div><span class="canvas-live-dot">● LIVE</span></div><nav class="canvas-tabs" aria-label="Canvas sections"><button data-canvas-tab="storyboard" class="${canvasTab==='storyboard'?'active':''}">Storyboard</button><button data-canvas-tab="scenes" class="${canvasTab==='scenes'?'active':''}">Scenes</button><button data-canvas-tab="characters" class="${canvasTab==='characters'?'active':''}">Characters</button></nav>${canvasContent}</aside>
-    </div>
+    <header class="chat-appbar">
+      <div class="chat-appbar-left">
+        <button class="chat-menu-trigger" type="button" data-chat-history-toggle aria-label="채팅 기록 열기" aria-expanded="${showChatHistory}"><span></span><span></span><span></span></button>
+        <div class="chat-appbar-brand"><b>HOON AI</b><small>${escapeHtml(chatThreads.find((thread)=>thread.id===activeChatThreadId)?.title || '새 대화')}</small></div>
+      </div>
+      <div class="chat-appbar-actions">
+        <span class="agent-live-pill ${agentApiStatus}">${agentApiStatus === 'online' ? 'AI 연결됨' : agentApiStatus === 'checking' ? '연결 확인 중' : '연결 확인 필요'}</span>
+        <button class="chat-canvas-trigger ${showChatCanvas?'active':''}" type="button" data-chat-canvas-toggle aria-expanded="${showChatCanvas}"><span>▦</span> Canvas</button>
+        <button class="chat-exit-trigger" type="button" data-page="home" aria-label="대시보드로 돌아가기">×</button>
+      </div>
+    </header>
+    <section class="chat-main-column">
+      <div class="chat-welcome-label"><span class="chat-brand-orb">✦</span><h1>무엇을 만들어 볼까요?</h1><p>${escapeHtml(project?.title || '프로젝트를 선택하지 않았어요')} · 이야기부터 이미지와 영상 제작까지 대화로 진행하세요.</p></div>
+      <div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">아이디어나 키워드를 자유롭게 이야기해 주세요.</div>'}</div>
+      <form id="chat-form" class="agent-chat-composer">
+        <div class="chat-composer-attachment-row"><button type="button" class="chat-attach-trigger" data-action="attach-chat-file">＋</button><span>파일 첨부</span><small>텍스트 문서 · 이미지</small></div>
+        <div id="chat-pending-files" class="chat-pending-files"></div>
+        <input id="chat-attachment-input" type="file" accept=".txt,.md,.json,.csv,.pdf,.png,.jpg,.jpeg,.webp" multiple hidden>
+        <div class="chat-input-row"><textarea name="message" rows="1" maxlength="12000" placeholder="메시지를 입력하세요…" aria-label="AI 에이전트에게 메시지 보내기"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div>
+        <div class="chat-composer-disclaimer"><span>AI가 생성한 결과는 확인 후 프로젝트에 반영하세요.</span><span>Enter 대신 전송 버튼을 눌러주세요.</span></div>
+      </form>
+    </section>
+    ${showChatHistory ? `<div class="chat-drawer-backdrop" data-chat-overlay-close></div><aside class="chat-history-drawer" aria-label="채팅 기록"><div class="chat-drawer-heading"><div><span class="eyebrow">YOUR CONVERSATIONS</span><h2>채팅 기록</h2></div><button type="button" data-chat-history-toggle aria-label="기록 닫기">×</button></div><button class="chat-new-conversation" type="button" data-chat-new>＋ 새 채팅</button><div class="chat-drawer-list">${threads || '<p class="canvas-empty">아직 대화가 없습니다.</p>'}</div><p class="chat-drawer-note">대화 기록은 현재 브라우저에 저장됩니다.</p></aside>` : ''}
+    ${showChatCanvas ? `<div class="canvas-drawer-backdrop" data-chat-overlay-close></div><aside class="chat-canvas-drawer" aria-label="Canvas"><div class="canvas-drawer-heading"><div><span class="eyebrow">CREATIVE WORKSPACE</span><h2>Canvas</h2></div><button type="button" data-chat-canvas-toggle aria-label="Canvas 닫기">×</button></div><nav class="canvas-tabs" aria-label="Canvas sections"><button data-canvas-tab="storyboard" class="${canvasTab==='storyboard'?'active':''}">Storyboard</button><button data-canvas-tab="scenes" class="${canvasTab==='scenes'?'active':''}">Scenes</button><button data-canvas-tab="characters" class="${canvasTab==='characters'?'active':''}">Characters</button></nav>${canvasContent}</aside>` : ''}
   </main>`;
 }
 function renderMedia(project) {
@@ -477,6 +497,9 @@ async function buildStoryboardFromIdea(form, fromChat = false) {
 
 app.addEventListener('click', async (event) => {
   if (event.target.closest('[data-action="attach-chat-file"]')) { document.querySelector('#chat-attachment-input')?.click(); return; }
+  if (event.target.closest('[data-chat-history-toggle]')) { showChatHistory = !showChatHistory; showChatCanvas = false; render(); return; }
+  if (event.target.closest('[data-chat-canvas-toggle]')) { showChatCanvas = !showChatCanvas; showChatHistory = false; render(); return; }
+  if (event.target.closest('[data-chat-overlay-close]')) { showChatHistory = false; showChatCanvas = false; render(); return; }
   const demoButton = event.target.closest('[data-demo-action]');
   if (demoButton) {
     if (demoButton.dataset.demoAction === 'login' && profile.displayName) { demoSession = true; localStorage.setItem('hoon-demo-session', '1'); toast('이 기기에서 체험 로그인했어요.'); render(); }
@@ -486,15 +509,15 @@ app.addEventListener('click', async (event) => {
   const modeButton = event.target.closest('[data-account-mode]');
   if (modeButton) { accountMode = modeButton.dataset.accountMode; render(); return; }
   const pageButton = event.target.closest('[data-page]');
-  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; render(); return; }
+  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; showChatHistory = false; showChatCanvas = false; render(); return; }
   const paneButton = event.target.closest('[data-pane]');
   if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); return; }
   const threadButton = event.target.closest('[data-chat-thread]');
-  if (threadButton) { openChatThread(threadButton.dataset.chatThread); return; }
-  if (event.target.closest('[data-chat-new]')) { createChatThread(); return; }
+  if (threadButton) { showChatHistory = false; openChatThread(threadButton.dataset.chatThread); return; }
+  if (event.target.closest('[data-chat-new]')) { showChatHistory = false; createChatThread(); return; }
   const removeFile = event.target.closest('[data-remove-attachment]'); if (removeFile) { pendingChatAttachments.splice(Number(removeFile.dataset.removeAttachment), 1); const tray = document.querySelector('#chat-pending-files'); if (tray) tray.textContent = pendingChatAttachments.map((file) => file.name).join(', '); return; }
   const canvasButton = event.target.closest('[data-canvas-tab]');
-  if (canvasButton) { canvasTab = canvasButton.dataset.canvasTab; render(); return; }
+  if (canvasButton) { canvasTab = canvasButton.dataset.canvasTab; showChatCanvas = true; showChatHistory = false; render(); return; }
   const sceneButton = event.target.closest('[data-select-scene]');
   if (sceneButton) { selectedSceneId = sceneButton.dataset.selectScene; render(); return; }
   const command = event.target.closest('[data-command]');
@@ -502,7 +525,7 @@ app.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const action = button.dataset.action;
-  if (action === 'enter-studio') { sessionStorage.setItem('hoon-studio-entered','1'); currentPage = 'home'; render(); return; }
+  if (action === 'enter-studio') { sessionStorage.setItem('hoon-studio-entered','1'); currentPage = 'home'; showChatHistory = false; showChatCanvas = false; render(); return; }
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
   if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); currentPage = 'projects'; render(); }
