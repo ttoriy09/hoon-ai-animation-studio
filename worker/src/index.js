@@ -33,13 +33,14 @@ export default {
         providers: {
           workersAI: Boolean(env.AI),
           external: Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL),
-          image: Boolean(env.AI),
-          video: Boolean(env.FAL_KEY)
+          image: Boolean(env.AI && env.MEDIA_GENERATION_ENABLED === "true"),
+          video: Boolean(env.FAL_KEY && env.MEDIA_GENERATION_ENABLED === "true")
         }
       }, 200, headers);
     }
 
     if (url.pathname === "/api/media/image" && request.method === "POST") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능은 보안 설정 후 활성화해야 합니다. Cloudflare Access로 Worker 접근을 보호한 뒤 MEDIA_GENERATION_ENABLED=true로 설정하세요." }, 403, headers);
       if (!env.AI) return json({ error: "Cloudflare Workers AI 바인딩이 설정되지 않았습니다." }, 503, headers);
       let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
       const prompt = String(body.prompt || "").trim();
@@ -53,6 +54,7 @@ export default {
     }
 
     if (url.pathname === "/api/media/video" && request.method === "POST") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능은 보안 설정 후 활성화해야 합니다. Cloudflare Access로 Worker 접근을 보호한 뒤 MEDIA_GENERATION_ENABLED=true로 설정하세요." }, 403, headers);
       if (!env.FAL_KEY) return json({ error: "영상 생성 Provider 키가 설정되지 않았습니다. Worker Secret FAL_KEY가 필요합니다." }, 503, headers);
       let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
       const prompt = String(body.prompt || "").trim();
@@ -69,6 +71,7 @@ export default {
 
     const videoMatch = url.pathname.match(/^\\/api\\/media\\/video\\/([a-zA-Z0-9_-]{8,160})$/);
     if (videoMatch && request.method === "GET") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다." }, 403, headers);
       if (!env.FAL_KEY) return json({ error: "FAL_KEY가 설정되지 않았습니다." }, 503, headers);
       const model = String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video").replace(/[^a-zA-Z0-9/_-]/g, "");
       const requestId = videoMatch[1];
