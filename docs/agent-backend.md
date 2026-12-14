@@ -47,3 +47,18 @@ Response fields include `reply`, `provider`, and `mode`. A `mode` of `local` mea
 ## Important current limitations
 
 This is the first agent foundation, not the complete production agent system. It does not yet execute tools, edit project data, create images/videos, manage user accounts, or synchronize projects between devices. Authentication and per-user authorization must be added before exposing private project data publicly. Do not treat a project ID as an access-control mechanism. Add authenticated sessions, D1 ownership records, and stricter abuse controls before multi-user production use.
+
+## Media generation endpoints
+
+- `POST /api/media/image`: runs Cloudflare Workers AI FLUX Schnell (`@cf/black-forest-labs/flux-1-schnell`) and returns a base64 image payload. Requires the `AI` binding. Default output is 1024×576.
+- `POST /api/media/video`: submits a text-to-video job to fal.ai Queue using `FAL_VIDEO_MODEL` (default `fal-ai/ltx-video`). Requires Worker secret `FAL_KEY`.
+- `GET /api/media/video/:requestId`: checks the queue and returns the completed video URL.
+
+Set the fal.ai key as a Worker secret, never in frontend JavaScript:
+```sh
+npx wrangler secret put FAL_KEY
+``
+
+Image generation consumes Workers AI usage. Video generation uses a third-party service and may incur charges under the provider's current pricing. A submitted job is not proof that a video has completed; poll until status is `COMPLETED`. Generated image data is stored in the selected browser project only when attached to a scene; there is no R2 asset library yet. Video output is currently returned as a provider URL, not copied into durable storage.
+
+The current MVP has no user authentication or per-user quotas. Do not expose paid generation endpoints publicly without adding authentication, usage limits, and abuse protection.
