@@ -12,6 +12,7 @@ let currentPage = sessionStorage.getItem('hoon-studio-entered') === '1' ? 'home'
 let activeStudioPane = 'chat';
 let accountMode = 'login';
 let profile = (() => { try { return JSON.parse(localStorage.getItem('hoon-profile') || '{}'); } catch { return {}; } })();
+let demoSession = localStorage.getItem('hoon-demo-session') === '1';
 let selectedSceneId = null;
 let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
 let agentApiStatus = 'checking';
@@ -124,7 +125,7 @@ function pageHeader(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 }
 function renderQuickChat(project) {
-  const providerText = agentApiStatus === 'online' ? (agentApiProvider === 'cloudflare-workers-ai' ? 'Cloudflare Workers AI · Llama 3.1 8B' : '외부 AI 모델 연결됨') : agentApiStatus === 'checking' ? 'AI 모델 연결 확인 중' : 'AI 모델 연결 필요';
+  const providerText = agentApiStatus === 'online' ? (agentApiProvider === 'cloudflare-workers-ai' ? 'Cloudflare Workers AI · Llama 3.1 8B Fast' : '외부 AI 모델 연결됨') : agentApiStatus === 'checking' ? '실제 AI 모델 응답 확인 중' : 'AI 모델 연결 확인 필요';
   const recent = chat.slice(-4).map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? 'HOON AI' : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
   return `<section class="dashboard-chat"><div class="dashboard-chat-head"><div><span class="eyebrow">AI CREATIVE PARTNER</span><h2>에이전트와 바로 대화하기</h2><p>아이디어를 입력하면 현재 프로젝트 정보를 참고해 답변합니다.</p></div><span class="dashboard-ai-status ${agentApiStatus}"><i></i>${escapeHtml(providerText)}</span></div><div class="dashboard-chat-messages" id="chat-messages">${recent || '<p class="dashboard-chat-empty">예: “이 이야기의 3막 구조를 제안해 줘.”</p>'}</div><form id="chat-form" class="dashboard-chat-form"><textarea name="message" rows="2" maxlength="4000" placeholder="만들고 싶은 이야기나 궁금한 점을 입력하세요…" aria-label="HOON AI 에이전트에게 메시지 보내기"></textarea><button type="submit" aria-label="메시지 보내기">보내기 ↑</button></form><div class="dashboard-chat-foot"><span>✦ 프로젝트 맥락을 참고합니다</span><button type="button" data-page="agent">전체 채팅 작업실 열기 ↗</button></div></section>`;
 }
@@ -361,32 +362,32 @@ async function sendChat(message) {
   }
   try {
     const project = activeProject();
-    if (!project) throw new Error('먼저 프로젝트를 선택하거나 새로 만들어 주세요.');
     const response = await fetch('/api/agent/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        projectId: project.id,
+        projectId: project?.id || 'studio-general',
         message: text,
-        project: {
+        project: project ? {
           title: project.title,
           description: project.description,
           genre: project.genre,
           style: project.style,
           scenes: project.scenes || [],
           characters: project.characters || []
-        }
+        } : null
       })
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `에이전트 API 오류(${response.status})`);
+    if (!response.ok) throw new Error([result.error, result.detail].filter(Boolean).join(' · ') || `에이전트 API 오류(${response.status})`);
+    if (!result.reply || result.provider === 'none' || result.provider === 'error') throw new Error(result.error || 'AI 모델이 답변을 반환하지 않았습니다.');
     agentApiStatus = 'online';
     agentApiProvider = result.provider || 'none';
     chat.pop();
     chat.push({ role: 'assistant', text: result.reply || '응답이 비어 있습니다.', provider: result.provider || 'none' });
   } catch (error) {
     chat.pop();
-    const reply = `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
+    const reply = `AI 응답 생성에 실패했습니다.\\n${error.message}\\n\\n연결 상태를 다시 확인하거나 잠시 후 재시도해 주세요.`;
     chat.push({ role: 'assistant', text: reply, provider: 'error' });
   }
   render();
@@ -481,9 +482,10 @@ async function start() {
   try {
     await openDatabase();
     projects = await listProjects();
-    if (!projects.length) { projects = seedProjects(); await Promise.all(projects.map(saveProject)); }
+    const untouchedSample = projects.find((project) => project.title === '별빛을 배달하는 토끼' && project.description === '달빛 우체국의 신입 배달부 볼리가 길을 잃은 별들을 집으로 데려다주는 따뜻한 모험.' && project.scenes?.length === 2 && project.scenes[0]?.title === '달빛 우체국' && project.scenes[1]?.title === '길 잃은 작은 별' && project.characters?.length === 2 && project.characters[0]?.name === '볼리' && project.characters[1]?.name === '꼬마별' && project.tasks?.length === 3 && project.tasks[0]?.title === '1화 스토리 초안 정리');
+    if (untouchedSample) { await deleteProject(untouchedSample.id); projects = projects.filter((project) => project.id !== untouchedSample.id); }
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
-    if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
+    if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId); else localStorage.removeItem('hoon-active-project');
     render();
     fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok && (health.providers?.external || health.providers?.workersAI) ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; const project = activeProject(); if (project) fetch(`/api/agent/history?projectId=${encodeURIComponent(project.id)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent' || currentPage === 'home') render(); } }).catch(() => {}); if (currentPage === 'agent' || currentPage === 'home') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; if (currentPage === 'agent' || currentPage === 'home') render(); });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
