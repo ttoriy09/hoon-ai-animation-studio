@@ -367,8 +367,7 @@ async function checkSceneVideo() {
 
 async function sendChat(message, attachments = []) {
   const baseText = String(message || '').trim();
-  const fileText = attachments.map((file) => file.text ? '첨부 파일 ' + file.name + ':\\n' + file.text : '첨부 파일 ' + file.name + ' (' + file.type + '): 본문은 이 버전에서 읽을 수 없어 파일명과 형식만 전달됩니다.').join('\\n\\n');
-  const text = [baseText, fileText].filter(Boolean).join('\\n\\n');
+  const text = baseText || (attachments.length ? '첨부한 파일을 참고해 핵심 내용을 정리해 주세요.' : '');
   if (!text) return;
   ensureChatThread();
   const activeThread = chatThreads.find((thread) => thread.id === activeChatThreadId);
@@ -390,7 +389,7 @@ async function sendChat(message, attachments = []) {
   }
   try {
     const project = activeProject();
-    const mediaIntent = /(?:이미지|그림).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어)/i.test(baseText) ? 'video' : '';
+    const mediaIntent = /(?:이미지|그림|포스터|일러스트).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
       if (!project) throw new Error('미디어 생성 결과를 저장할 프로젝트를 먼저 선택해 주세요.');
       if (mediaIntent === 'image') {
