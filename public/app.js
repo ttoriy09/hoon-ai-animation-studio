@@ -57,8 +57,8 @@ function agentWorkMarkup() {
     <small class="agent-work-note">단계 기준 진행 표시 · 모델 내부의 실시간 처리율은 제공되지 않습니다.</small>
   </section>`;
 }
-function finishAgentWork(detail = '요청한 작업이 완료되었습니다.') {
-  updateAgentWork('완료', 100, detail);
+function finishAgentWork(detail = '요청한 작업이 완료되었습니다.', stage = '완료') {
+  updateAgentWork(stage, 100, detail);
   const finished = agentWork;
   clearTimeout(agentWorkTimer);
   agentWorkTimer = setTimeout(() => { if (agentWork === finished) { updateAgentWork(null); const host = document.querySelector('#agent-work-progress-slot'); if (host) host.innerHTML = ''; } }, 2400);
@@ -463,7 +463,7 @@ async function sendChat(message, attachments = []) {
       const mediaResult = await mediaResponse.json().catch(() => ({}));
       if (!mediaResponse.ok) throw new Error([mediaResult.error, mediaResult.detail].filter(Boolean).join(' · ') || '영상 생성 요청 실패');
       activeVideoJob = { requestId: mediaResult.requestId, status: mediaResult.status, model: mediaResult.model, prompt: baseText, mode: referenceImage ? 'image' : 'text' };
-      chat.pop(); chat.push({ role: 'assistant', text: '영상 생성 작업을 접수했어요. 작업 ID: ' + mediaResult.requestId + '\\n미디어 페이지에서 생성 상태를 확인할 수 있습니다.', provider: 'fal-ltx-video' }); mediaProviders.video = true; agentApiStatus = 'online'; finishAgentWork('영상 생성 서버가 작업을 접수했습니다. 실제 영상 완성은 별도 처리 중입니다.'); saveChatThreads(); render(); return;
+      chat.pop(); chat.push({ role: 'assistant', text: '영상 생성 작업을 접수했어요. 작업 ID: ' + mediaResult.requestId + '\\n미디어 페이지에서 생성 상태를 확인할 수 있습니다.', provider: 'fal-ltx-video' }); mediaProviders.video = true; agentApiStatus = 'online'; finishAgentWork('영상 서버가 작업을 접수했습니다. 실제 영상 완성은 미디어 작업 상태에서 확인할 수 있습니다.', '요청 접수 완료'); saveChatThreads(); render(); return;
     }
     updateAgentWork('AI 응답 생성', 48, 'AI 모델에 요청을 전달했고 응답을 기다리고 있습니다.');
     const response = await fetch('/api/agent/chat', {
