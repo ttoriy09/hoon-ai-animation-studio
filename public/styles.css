@@ -358,3 +358,5 @@ body{background:radial-gradient(ellipse at 78% 0%,rgba(126,87,168,.16),transpare
 
 .dashboard-help-note{margin:14px 2px 0;color:#8490a5;font-size:10px;line-height:1.65}
 @media(max-width:760px){.dashboard-help-note{font-size:9px;margin-top:10px}.sidebar nav .nav-link{font-size:8px}}
+
+@media(max-width:760px){.sidebar nav>.nav-group-label{display:none!important}}
