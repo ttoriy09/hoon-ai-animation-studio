@@ -167,6 +167,8 @@ function sanitizeProject(project) {
     description: pick(project.description, 1200),
     genre: pick(project.genre, 100),
     style: pick(project.style, 200),
+    storyIdea: pick(project.storyIdea, 5000),
+    synopsis: pick(project.synopsis, 3000),
     scenes: Array.isArray(project.scenes) ? project.scenes.slice(0, 30).map((scene) => ({
       title: pick(scene?.title, 120),
       description: pick(scene?.description, 600),
