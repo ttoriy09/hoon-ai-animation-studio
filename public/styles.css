@@ -958,3 +958,107 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  .feature-card{min-height:158px;padding:14px}
  .feature-card p{font-size:10px}
 }
+
+
+/* v15 — clean floating navigation, keyboard-safe chat viewport, visible task progress */
+.bottom-nav{
+  isolation:isolate;
+  overflow:hidden;
+  box-shadow:0 8px 26px rgba(56,68,112,.12)!important;
+}
+.bottom-nav::before,.bottom-nav::after,
+.bottom-nav button::before,.bottom-nav button::after{content:none!important;display:none!important}
+.bottom-nav button,.bottom-nav button.active{box-shadow:none!important;filter:none!important}
+.bottom-nav button.active{background:linear-gradient(145deg,rgba(233,228,255,.92),rgba(224,244,249,.82))}
+.bottom-nav button span{filter:none!important;text-shadow:none!important}
+.agent-work-progress{
+  flex:none;
+  width:min(100%,800px);
+  margin:0 auto 4px;
+  padding:12px 15px;
+  border:1px solid #e7e9f2;
+  border-radius:16px;
+  background:#fbfbff;
+  box-shadow:0 5px 18px rgba(43,55,91,.045);
+}
+.agent-work-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.agent-work-indicator{display:flex;align-items:center;gap:7px;color:#6358a8;font-size:11px;font-weight:800}
+.agent-work-indicator i{width:7px;height:7px;border-radius:50%;background:#7c70d0;box-shadow:0 0 0 4px rgba(124,112,208,.12);animation:agentWorkPulse 1.3s ease-in-out infinite}
+.agent-work-top>b{color:#5d6680;font-size:12px;font-variant-numeric:tabular-nums}
+.agent-work-track{height:6px;overflow:hidden;border-radius:99px;background:#e9ebf4}
+.agent-work-track>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8a78df,#6bbcc5);transition:width .35s ease}
+.agent-work-stage{display:flex;align-items:baseline;gap:8px;margin-top:8px;flex-wrap:wrap}
+.agent-work-stage b{color:#303951;font-size:11px}
+.agent-work-stage small{color:#7d879b;font-size:10px}
+.agent-work-note{display:block;margin-top:6px;color:#a0a7b6;font-size:9px}
+@keyframes agentWorkPulse{50%{opacity:.45;transform:scale(.86)}}
+@media(prefers-reduced-motion:reduce){.agent-work-indicator i{animation:none}.agent-work-track>i{transition:none}}
+/* Keep the fullscreen chat surface light and opaque while the Android keyboard is open. */
+html:has(.agent-fullscreen),body:has(.agent-fullscreen),body:has(.agent-fullscreen) #app{
+  background:#fff!important;
+  color-scheme:light;
+}
+.app-shell:has(.agent-fullscreen){
+  height:var(--chat-visual-height,100dvh)!important;
+  min-height:var(--chat-visual-height,100dvh)!important;
+  max-height:var(--chat-visual-height,100dvh)!important;
+  background:#fff!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.app-shell:has(.agent-fullscreen) .main-area,
+.app-shell:has(.agent-fullscreen) .page-content,
+.agent-fullscreen{
+  height:var(--chat-visual-height,100dvh)!important;
+  min-height:0!important;
+  max-height:var(--chat-visual-height,100dvh)!important;
+  background:#fff!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.chat-main-column{min-height:0;overscroll-behavior:contain}
+.chat-input-row textarea{
+  color:#283248!important;
+  caret-color:#6656bd!important;
+  -webkit-text-fill-color:#283248!important;
+  opacity:1!important;
+  filter:none!important;
+  -webkit-appearance:none;
+  appearance:none;
+}
+.chat-input-row textarea:focus,
+.chat-input-row textarea:focus-visible{
+  color:#283248!important;
+  background:transparent!important;
+  outline:none!important;
+  box-shadow:none!important;
+}
+@media(max-width:760px){
+  .app-shell:has(.agent-fullscreen){overflow:hidden!important}
+  .app-shell:has(.agent-fullscreen) .main-area,
+  .app-shell:has(.agent-fullscreen) .page-content{overflow:hidden!important}
+  .agent-fullscreen{overflow:hidden!important}
+  .chat-appbar{flex:none}
+  .chat-main-column{
+    height:calc(var(--chat-visual-height,100dvh) - 58px);
+    min-height:0;
+    padding-bottom:max(6px,env(safe-area-inset-bottom));
+  }
+  .chat-welcome-label{flex:none}
+  .agent-chat-messages{flex:1;min-height:0;overscroll-behavior:contain}
+  .agent-chat-composer{
+    flex:none;
+    position:relative!important;
+    bottom:auto!important;
+    z-index:2;
+    margin-top:5px;
+    padding-bottom:max(7px,env(safe-area-inset-bottom))!important;
+    background:#fff!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+  }
+  .chat-input-row textarea{min-height:46px;max-height:112px;resize:none}
+  .agent-work-progress{padding:10px 12px;margin-bottom:2px}
+}
