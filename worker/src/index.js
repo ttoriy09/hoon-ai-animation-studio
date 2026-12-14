@@ -2,6 +2,18 @@ import { AgentSession } from "./session.js";
 
 export { AgentSession };
 
+function extractAiText(value, depth = 0) {
+  if (depth > 5 || value == null) return "";
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) return value.map((item) => extractAiText(item, depth + 1)).filter(Boolean).join("\\n").trim();
+  if (typeof value !== "object") return "";
+  for (const candidate of [value.response, value.output_text, value.generated_text, value.text, value.result, value.data, value.choices?.[0]?.message?.content, value.choices?.[0]?.text, value.message?.content, value.content]) {
+    const text = extractAiText(candidate, depth + 1);
+    if (text) return text;
+  }
+  return "";
+}
+
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }
@@ -38,8 +50,8 @@ export default {
             messages: [{ role: "user", content: "Reply with OK." }],
             max_tokens: 8
           });
-          workersAIReady = typeof (probe?.response || probe?.result?.response) === "string" && Boolean((probe?.response || probe?.result?.response).trim());
-          if (!workersAIReady) aiProbeError = "모델이 텍스트 응답을 반환하지 않았습니다.";
+          workersAIReady = Boolean(extractAiText(probe));
+          if (!workersAIReady) aiProbeError = `모델이 텍스트 응답을 반환하지 않았습니다. 반환 형식: ${probe && typeof probe === "object" ? Object.keys(probe).slice(0, 10).join(",") : typeof probe}`;
         } catch (error) {
           workersAIReady = false;
           aiProbeError = String(error?.message || error || "모델 연결 확인 실패").slice(0, 300);
@@ -122,12 +134,13 @@ export default {
         return json({ error: "요청 본문은 올바른 JSON이어야 합니다." }, 400, headers);
       }
       const projectId = String(body.projectId || "studio-general").trim();
-      const message = String(body.message || "").trim();
+      const attachmentContext = Array.isArray(body.attachments) ? body.attachments.slice(0, 8).map((file) => `첨부 파일 ${String(file?.name || "이름 없는 파일").slice(0, 160)} (${String(file?.type || "알 수 없는 형식")}): ${String(file?.text || file?.description || "본문 텍스트를 추출할 수 없는 파일입니다. 파일명과 형식만 참고하세요.").slice(0, 3500)}`).join("\\n\\n") : "";
+      const message = [String(body.message || "").trim(), attachmentContext].filter(Boolean).join("\\n\\n[첨부 파일 참고 정보]\\n");
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) {
         return json({ error: "projectId 형식이 올바르지 않습니다." }, 400, headers);
       }
-      if (!message || message.length > 4000) {
-        return json({ error: "메시지는 1~4000자여야 합니다." }, 400, headers);
+      if (!message || message.length > 14000) {
+        return json({ error: "메시지와 첨부 파일 내용은 합계 1~14000자여야 합니다." }, 400, headers);
       }
       const sessionId = env.AGENT_SESSIONS.idFromName(projectId);
       const session = env.AGENT_SESSIONS.get(sessionId);
