@@ -432,6 +432,7 @@ async function sendChat(message, attachments = []) {
   if (isLocalCommand) {
     chat.pop();
     chat.push({ role: 'assistant', text: localCommand(text), provider: 'none' });
+    finishAgentWork('로컬 명령을 처리했습니다.');
     saveChatThreads();
     render();
     scrollChat();
