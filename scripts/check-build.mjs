@@ -11,6 +11,8 @@ const requiredFiles = [
   "public/sw.js",
   "public/manifest.webmanifest",
   "public/icon.svg",
+  "public/terms.html",
+  "public/privacy.html",
   "worker/src/index.js",
   "worker/src/session.js"
 ];
@@ -26,8 +28,8 @@ for (const file of requiredFiles) {
 if (process.exitCode) process.exit(process.exitCode);
 
 const wrangler = await readFile("wrangler.toml", "utf8");
-if (!wrangler.includes('name = "hoon-ai-animation-studio"')) {
-  console.error('[build] wrangler.toml의 Worker 이름이 hoon-ai-animation-studio가 아닙니다.');
+if (!wrangler.includes('name = "hoon-ai-animation-studio-shell-v3"')) {
+  console.error('[build] wrangler.toml의 Worker 이름이 hoon-ai-animation-studio-shell-v3가 아닙니다.');
   process.exit(1);
 }
 if (!wrangler.includes('directory = "./public"')) {
