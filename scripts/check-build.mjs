@@ -26,11 +26,11 @@ for (const file of requiredFiles) {
 if (process.exitCode) process.exit(process.exitCode);
 
 const wrangler = await readFile("wrangler.toml", "utf8");
-if (!/^name\\s*=\\s*"hoon-ai-animation-studio"\\s*$/m.test(wrangler)) {
+if (!wrangler.includes('name = "hoon-ai-animation-studio"')) {
   console.error('[build] wrangler.toml의 Worker 이름이 hoon-ai-animation-studio가 아닙니다.');
   process.exit(1);
 }
-if (!/^directory\\s*=\\s*"\\.\\/public"\\s*$/m.test(wrangler)) {
+if (!wrangler.includes('directory = "./public"')) {
   console.error('[build] 정적 자산 경로는 ./public 이어야 합니다. 프로젝트 루트(.)를 지정하면 node_modules가 포함될 수 있습니다.');
   process.exit(1);
 }
