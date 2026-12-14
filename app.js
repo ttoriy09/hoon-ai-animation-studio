@@ -238,6 +238,14 @@ async function sendChat(message) {
   render();
   const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
   scrollChat();
+  const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
+  if (isLocalCommand) {
+    chat.pop();
+    chat.push({ role: 'assistant', text: localCommand(text), provider: 'none' });
+    render();
+    scrollChat();
+    return;
+  }
   try {
     const project = activeProject();
     if (!project) throw new Error('먼저 프로젝트를 선택하거나 새로 만들어 주세요.');
@@ -265,9 +273,8 @@ async function sendChat(message) {
     chat.push({ role: 'assistant', text: result.reply || '응답이 비어 있습니다.', provider: result.provider || 'none' });
   } catch (error) {
     chat.pop();
-    const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
-    const reply = isLocalCommand ? localCommand(text) : `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
-    chat.push({ role: 'assistant', text: reply, provider: isLocalCommand ? 'none' : 'error' });
+    const reply = `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
+    chat.push({ role: 'assistant', text: reply, provider: 'error' });
   }
   render();
   scrollChat();
@@ -354,7 +361,7 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
     render();
-    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
+    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; const project = activeProject(); if (project) fetch(`/api/agent/history?projectId=${encodeURIComponent(project.id)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent') render(); } }).catch(() => {}); if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {
