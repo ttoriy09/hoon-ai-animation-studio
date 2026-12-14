@@ -45,7 +45,7 @@ export default {
       const prompt = String(body.prompt || "").trim();
       if (!prompt || prompt.length > 1800) return json({ error: "이미지 프롬프트는 1~1800자여야 합니다." }, 400, headers);
       try {
-        const result = await env.AI.run(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell", { prompt, num_steps: 4, width: 1024, height: 576 });
+        const result = await env.AI.run(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
         const image = result && (result.image || (result.result && result.result.image));
         if (typeof image !== "string" || !image) throw new Error("모델이 이미지 데이터를 반환하지 않았습니다.");
         return json({ ok: true, provider: "cloudflare-workers-ai", mimeType: "image/jpeg", image }, 200, headers);
@@ -59,7 +59,7 @@ export default {
       if (!prompt || prompt.length > 1800) return json({ error: "영상 프롬프트는 1~1800자여야 합니다." }, 400, headers);
       const model = String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video").replace(/[^a-zA-Z0-9/_-]/g, "");
       try {
-        const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify({ prompt: prompt, duration: Math.min(6, Math.max(2, Number(body.duration) || 4)), aspect_ratio: "16:9" }), signal: AbortSignal.timeout(30000) });
+        const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify({ prompt: prompt, num_inference_steps: 30, guidance_scale: 3, enable_safety_checker: true }), signal: AbortSignal.timeout(30000) });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) return json({ error: "영상 생성 요청이 거절되었습니다.", detail: data.detail || data.message || response.statusText }, response.status, headers);
         if (!data.request_id) return json({ error: "영상 Provider가 작업 ID를 반환하지 않았습니다." }, 502, headers);
