@@ -38,7 +38,7 @@ export default {
             messages: [{ role: "user", content: "Reply with OK." }],
             max_tokens: 8
           });
-          workersAIReady = typeof (probe?.response || probe?.result?.response) === "string";
+          workersAIReady = typeof (probe?.response || probe?.result?.response) === "string" && Boolean((probe?.response || probe?.result?.response).trim());
           if (!workersAIReady) aiProbeError = "모델이 텍스트 응답을 반환하지 않았습니다.";
         } catch (error) {
           workersAIReady = false;
