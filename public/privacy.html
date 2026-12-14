@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <title>개인정보 처리방침 | HOON AI Animation Studio</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="legal-page">
+    <div class="legal-wrap">
+      <nav class="legal-nav"><a href="./index.html">← HOON Studio로 돌아가기</a><a href="./terms.html">서비스 이용약관 →</a></nav>
+      <article class="legal-content">
+        <span class="eyebrow">HOON AI ANIMATION STUDIO</span>
+        <h1>개인정보 처리방침</h1>
+        <p class="legal-updated">작성 기준일: 2026년 12월 14일 · 문서 상태: 운영 전 검토용 초안</p>
+        <div class="legal-draft">중요: 아래 내용은 현재 확인된 코드 구조를 바탕으로 한 초안입니다. 실제 배포 환경의 로그, 외부 AI 제공자, 데이터 보관 기간, 국외 이전 여부 등을 운영자가 확인하고 빈칸을 채운 뒤 공개해야 합니다.</div>
+        <h2>1. 개인정보처리자</h2>
+        <p>개인정보처리자: <span class="legal-placeholder">[운영자 또는 사업자명 입력 필요]</span><br>개인정보 보호 문의: <span class="legal-placeholder">[개인정보 문의 이메일 입력 필요]</span><br>주소 및 기타 연락처: <span class="legal-placeholder">[필요한 운영자 연락처 입력 필요]</span></p>
+        <h2>2. 처리하는 정보와 처리 목적</h2>
+        <ul>
+          <li><strong>로컬 프로필:</strong> 표시 이름과 소개. 화면에 프로필을 표시하기 위한 목적으로 브라우저의 로컬 저장소에 보관됩니다.</li>
+          <li><strong>프로젝트 데이터:</strong> 작품 제목, 설명, 장르, 장면, 대사, 캐릭터 설정 및 작업 목록. 현재 브라우저의 IndexedDB에 저장되어 프로젝트 관리와 백업에 사용됩니다.</li>
+          <li><strong>AI 대화 및 프로젝트 맥락:</strong> 이용자가 입력한 메시지와 답변 생성에 필요한 프로젝트 일부 정보. AI 답변 생성 요청 시 서비스 Worker로 전송되며 프로젝트별 대화 이력은 현재 Durable Object 저장소에 보관될 수 있습니다.</li>
+          <li><strong>기술 정보:</strong> 서비스 요청 처리 과정에서 서버 및 호스팅 제공자가 접속·오류 로그 등 기술 정보를 처리할 수 있습니다. 구체적인 항목과 보관 기간은 실제 운영 설정 확인이 필요합니다.</li>
+        </ul>
+        <h2>3. AI 제공자에 대한 정보 전송</h2>
+        <p>AI 응답을 생성하기 위해 프로젝트 맥락과 대화 메시지가 연결된 AI 제공자에게 전달될 수 있습니다. 현재 코드에는 Cloudflare Workers AI가 기본 경로로 설정되어 있으며, 서버 환경에 외부 AI 제공자 설정이 추가된 경우 해당 제공자도 사용될 수 있습니다. 실제 사용 제공자, 처리 국가, 보관 기간, 재위탁 여부 및 제공자의 정책은 운영자가 배포 환경에서 확인하여 이 문서에 구체적으로 기재해야 합니다.</p>
+        <p>AI 대화에 비밀번호, 인증 토큰, 금융정보, 민감정보 또는 타인의 개인정보를 입력하지 마세요.</p>
+        <h2>4. 보유 및 이용 기간</h2>
+        <ul>
+          <li>로컬 프로필과 프로젝트 데이터는 이용자가 브라우저 저장소를 삭제하거나 직접 제거할 때까지 기기에 남을 수 있습니다.</li>
+          <li>서버 대화 이력은 현재 프로젝트별 최근 대화 일부를 저장하도록 구현되어 있으나, 자동 삭제·이용자 삭제 기능과 확정된 보유 기간은 아직 마련되지 않았습니다.</li>
+          <li>서버 로그 및 외부 AI 제공자 데이터의 보유 기간은 실제 계약과 설정을 확인해 <span class="legal-placeholder">[보유 기간 입력 필요]</span>로 확정해야 합니다.</li>
+        </ul>
+        <h2>5. 처리 위탁 및 국외 이전</h2>
+        <p>호스팅 및 AI 응답 생성 과정에서 Cloudflare 등 인프라·AI 제공자가 정보를 처리할 수 있습니다. 실제 수탁자, 이전 국가, 이전 항목, 이전 목적, 이전 시점·방법 및 보유 기간은 <span class="legal-placeholder">[실제 제공자 계약 및 설정 확인 후 기재 필요]</span>입니다. 국외 이전이 발생하는 경우 관련 법령에 따른 고지 및 근거를 마련해야 합니다.</p>
+        <h2>6. 이용자의 권리와 행사 방법</h2>
+        <p>이용자는 관련 법령에 따라 개인정보 열람, 정정, 삭제, 처리정지 등을 요청할 수 있습니다. 요청 접수처: <span class="legal-placeholder">[개인정보 문의 이메일 입력 필요]</span>. 로컬 데이터는 브라우저의 사이트 데이터 삭제 기능으로 제거할 수 있으나, 이 경우 프로젝트 백업도 함께 사라질 수 있습니다.</p>
+        <h2>7. 안전성 확보 조치</h2>
+        <p>서비스는 API 비밀 값을 브라우저 코드에 직접 포함하지 않고 서버 환경에서 관리하도록 설계되어 있습니다. 실제 운영 시 접근 권한 관리, 전송 구간 보호, 로그 관리, 취약점 점검 및 외부 제공자 보안 설정을 지속적으로 확인해야 합니다.</p>
+        <h2>8. 아동 및 청소년의 개인정보</h2>
+        <p>법령상 법정대리인 동의 등 별도 절차가 필요한 이용자의 개인정보를 처리하는 경우, 서비스 운영자는 해당 법령에 맞는 동의·확인 절차를 마련해야 합니다. 이 절차가 준비되기 전에는 관련 개인정보를 수집하는 계정 기능을 활성화하지 않습니다.</p>
+        <h2>9. 방침 변경</h2>
+        <p>실제 데이터 처리 방식이나 제공자가 변경되면 본 방침을 수정하고 변경 내용을 안내합니다. 최종 시행일: <span class="legal-placeholder">[정식 시행일 입력 필요]</span></p>
+        <h2>10. 개인정보 보호책임자</h2>
+        <p>성명 또는 담당 부서: <span class="legal-placeholder">[입력 필요]</span><br>이메일: <span class="legal-placeholder">[입력 필요]</span><br>전화번호: <span class="legal-placeholder">[입력 필요]</span></p>
+        <h2>부칙</h2>
+        <p>이 문서는 현재 코드 구조를 설명하기 위한 검토용 초안입니다. 보유 기간, 외부 제공자, 국외 이전, 문의처 등 필수 운영 정보를 확인하고 법률 검토를 마친 후 정식 방침으로 확정해야 합니다.</p>
+      </article>
+      <footer class="legal-footer">HOON AI Animation Studio · <a href="./terms.html">서비스 이용약관</a></footer>
+    </div>
+  </main>
+</body>
+</html>
