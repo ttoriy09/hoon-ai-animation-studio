@@ -463,10 +463,12 @@ async function buildStoryboardFromIdea(form) {
     const response = await fetch('/api/agent/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: 'storyboard-' + project.id, message: prompt, responseFormat: { type: 'json_object' }, reset: true, project: { title: project.title, description: project.description, storyIdea: idea, synopsis: project.synopsis || '', genre: project.genre, style: project.style, scenes: project.scenes || [], characters: project.characters || [] } }) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.reply) throw new Error([result.error, result.detail].filter(Boolean).join(' · ') || 'AI 분석 응답을 받지 못했습니다.');
-    const raw = String(result.reply).replace(/^\uFEFF/, '').trim();
-    const jsonText = raw.match(/\{[\s\S]*\}/)?.[0];
-    if (!jsonText) throw new Error('AI 응답에서 스토리보드 JSON을 찾지 못했습니다. 다시 요청해 주세요.');
-    const data = JSON.parse(jsonText);
+    const raw = String(result.reply).replace(/^\uFEFF/, '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+    const start = raw.indexOf('{'); if (start < 0) throw new Error('AI 응답에서 JSON 객체를 찾지 못했습니다.');
+    let depth = 0, quoted = false, escaped = false, end = -1;
+    for (let i = start; i < raw.length; i++) { const ch = raw[i]; if (quoted) { if (escaped) escaped = false; else if (ch === '\\') escaped = true; else if (ch === '"') quoted = false; } else if (ch === '"') quoted = true; else if (ch === '{') depth++; else if (ch === '}') { depth--; if (depth === 0) { end = i + 1; break; } } }
+    if (end < 0) throw new Error('AI 응답 JSON이 완성되지 않았습니다. 장면 수를 줄여 다시 요청해 주세요.');
+    const data = JSON.parse(raw.slice(start, end));
     if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('스토리보드 장면 데이터가 비어 있습니다. 다시 생성해 주세요.');
     project.synopsis = String(data.synopsis || '').slice(0, 3000);
     project.characters = (Array.isArray(data.characters) ? data.characters : []).slice(0, 12).map((character) => ({ id: id(), name: String(character.name || '이름 미정').slice(0,80), age: String(character.age || ''), personality: String(character.personality || ''), appearance: String(character.appearance || ''), voice: '', notes: '' }));
