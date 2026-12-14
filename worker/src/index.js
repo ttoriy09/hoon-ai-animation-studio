@@ -26,12 +26,35 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (url.pathname === "/api/health" && request.method === "GET") {
+      const configuredModel = String(env.WORKERS_AI_MODEL || "").trim();
+      const model = !configuredModel || configuredModel === "@cf/meta/llama-3.1-8b-instruct"
+        ? "@cf/meta/llama-3.1-8b-instruct-fast"
+        : configuredModel;
+      let workersAIReady = Boolean(env.AI);
+      let aiProbeError = null;
+      if (url.searchParams.get("probe") === "1" && env.AI) {
+        try {
+          const probe = await env.AI.run(model, {
+            messages: [{ role: "user", content: "Reply with OK." }],
+            max_tokens: 8
+          });
+          workersAIReady = typeof (probe?.response || probe?.result?.response) === "string";
+          if (!workersAIReady) aiProbeError = "모델이 텍스트 응답을 반환하지 않았습니다.";
+        } catch (error) {
+          workersAIReady = false;
+          aiProbeError = String(error?.message || error || "모델 연결 확인 실패").slice(0, 300);
+        }
+      }
       return json({
         ok: true,
         service: "hoon-agent-api",
         agent: "session-orchestrator",
+        model,
+        probe: url.searchParams.get("probe") === "1",
+        aiProbeError,
         providers: {
-          workersAI: Boolean(env.AI),
+          workersAI: workersAIReady,
+          workersAIConfigured: Boolean(env.AI),
           external: Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL),
           image: Boolean(env.AI && env.MEDIA_GENERATION_ENABLED === "true"),
           video: Boolean(env.FAL_KEY && env.MEDIA_GENERATION_ENABLED === "true")
@@ -98,7 +121,7 @@ export default {
       try { body = await request.json(); } catch {
         return json({ error: "요청 본문은 올바른 JSON이어야 합니다." }, 400, headers);
       }
-      const projectId = String(body.projectId || "").trim();
+      const projectId = String(body.projectId || "studio-general").trim();
       const message = String(body.message || "").trim();
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) {
         return json({ error: "projectId 형식이 올바르지 않습니다." }, 400, headers);
