@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hoon-ai-animation-studio-shell-v3';
-const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'hoon-ai-animation-studio-shell-v4';
+const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg', './terms.html', './privacy.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
