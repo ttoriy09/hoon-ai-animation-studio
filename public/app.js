@@ -227,11 +227,17 @@ function renderAccount() {
 }
 
 async function prepareChatAttachments(files) {
+  const project = activeProject();
   for (const file of Array.from(files).slice(0, 5)) {
     if (file.size > 2 * 1024 * 1024) { toast(file.name + ': 2MB 이하 파일만 첨부할 수 있어요.', 'error'); continue; }
     const ext = file.name.split('.').pop().toLowerCase();
     const readable = file.type.startsWith('text/') || ['txt','md','json','csv','xml'].includes(ext);
-    pendingChatAttachments.push({ name: file.name, type: file.type || ext, text: readable ? (await file.text()).slice(0, 6000) : '', description: readable ? '' : '파일명과 형식 정보만 전달됩니다. PDF·이미지 본문 분석은 아직 연결되지 않았습니다.' });
+    if (readable) pendingChatAttachments.push({ name: file.name, type: file.type || ext, text: (await file.text()).slice(0, 6000) });
+    else if (file.type.startsWith('image/') && project) {
+      const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || '')); reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.')); reader.readAsDataURL(file); });
+      project.mediaAssets ||= []; const assetId = id(); project.mediaAssets.unshift({ id: assetId, name: file.name, type: file.type, dataUrl, createdAt: now(), source: 'attachment' }); await persist(project);
+      pendingChatAttachments.push({ name: file.name, type: file.type, assetId, description: '프로젝트 미디어 보관함에 참조 이미지로 저장했습니다. 영상 생성 요청 시 참조 이미지로 사용할 수 있습니다.' });
+    } else pendingChatAttachments.push({ name: file.name, type: file.type || ext, description: '파일명과 형식 정보만 전달됩니다. PDF 본문 분석은 아직 연결되지 않았습니다.' });
   }
   const tray = document.querySelector('#chat-pending-files'); if (tray) tray.textContent = pendingChatAttachments.map((file) => '📎 ' + file.name).join(' · ');
 }
@@ -327,8 +333,8 @@ async function generateSceneImage(form) {
     if (!response.ok) throw new Error(result.error || result.detail || '이미지 생성 실패');
     lastGeneratedImage = 'data:' + (result.mimeType || 'image/jpeg') + ';base64,' + result.image;
     const target = document.querySelector('#media-image-result'); if (target) target.innerHTML = '<img src="' + lastGeneratedImage + '" alt="생성된 스토리보드 이미지"><a href="' + lastGeneratedImage + '" download="hoon-storyboard.jpg">이미지 저장</a>';
-    const sceneId = String(data.get('sceneId') || ''); const scene = activeProject()?.scenes?.find((item) => item.id === sceneId);
-    if (scene) { scene.generatedImage = lastGeneratedImage; scene.imagePrompt = prompt; await persist(); }
+    const sceneId = String(data.get('sceneId') || ''); const project = activeProject(); const scene = project?.scenes?.find((item) => item.id === sceneId);
+    if (project) { project.mediaAssets ||= []; project.mediaAssets.unshift({ id: id(), name: 'AI 생성 이미지', type: result.mimeType || 'image/jpeg', dataUrl: lastGeneratedImage, prompt, createdAt: now(), source: 'generated' }); if (scene) { scene.generatedImage = lastGeneratedImage; scene.imagePrompt = prompt; } await persist(project); }
     mediaProviders.image = true; toast('이미지 생성이 완료됐어요.');
   } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.image; button.textContent = '✦ 이미지 생성'; } }
 }
@@ -384,6 +390,25 @@ async function sendChat(message, attachments = []) {
   }
   try {
     const project = activeProject();
+    const mediaIntent = /(?:이미지|그림).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어)/i.test(baseText) ? 'video' : '';
+    if (mediaIntent) {
+      if (!project) throw new Error('미디어 생성 결과를 저장할 프로젝트를 먼저 선택해 주세요.');
+      if (mediaIntent === 'image') {
+        const mediaResponse = await fetch('/api/media/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: baseText.slice(0, 1800) }) });
+        const mediaResult = await mediaResponse.json().catch(() => ({}));
+        if (!mediaResponse.ok) throw new Error([mediaResult.error, mediaResult.detail].filter(Boolean).join(' · ') || '이미지 생성 요청 실패');
+        const dataUrl = 'data:' + (mediaResult.mimeType || 'image/jpeg') + ';base64,' + mediaResult.image;
+        project.mediaAssets ||= []; const asset = { id: id(), name: '대화에서 생성한 이미지', type: mediaResult.mimeType || 'image/jpeg', dataUrl, prompt: baseText, createdAt: now(), source: 'generated' }; project.mediaAssets.unshift(asset); await persist(project);
+        chat.pop(); chat.push({ role: 'assistant', text: '이미지를 생성해 프로젝트 미디어 보관함에 저장했어요.', provider: mediaResult.provider || 'cloudflare-workers-ai', mediaAssetId: asset.id }); mediaProviders.image = true; agentApiStatus = 'online'; saveChatThreads(); render(); return;
+      }
+      const attachedImage = attachments.find((file) => file.assetId && project.mediaAssets?.some((asset) => asset.id === file.assetId));
+      const referenceImage = attachedImage ? project.mediaAssets.find((asset) => asset.id === attachedImage.assetId)?.dataUrl : project.scenes?.find((scene) => scene.generatedImage)?.generatedImage || '';
+      const mediaResponse = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: baseText.slice(0, 1800), imageData: referenceImage }) });
+      const mediaResult = await mediaResponse.json().catch(() => ({}));
+      if (!mediaResponse.ok) throw new Error([mediaResult.error, mediaResult.detail].filter(Boolean).join(' · ') || '영상 생성 요청 실패');
+      activeVideoJob = { requestId: mediaResult.requestId, status: mediaResult.status, model: mediaResult.model, prompt: baseText, mode: referenceImage ? 'image' : 'text' };
+      chat.pop(); chat.push({ role: 'assistant', text: '영상 생성 작업을 접수했어요. 작업 ID: ' + mediaResult.requestId + '\\n미디어 페이지에서 생성 상태를 확인할 수 있습니다.', provider: 'fal-ltx-video' }); mediaProviders.video = true; agentApiStatus = 'online'; saveChatThreads(); render(); return;
+    }
     const response = await fetch('/api/agent/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
