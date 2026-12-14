@@ -41,3 +41,11 @@ Cloudflare Worker에 배포하려면 Cloudflare 계정 인증과 해당 계정�
 
 ## 브라우저에서 정적 미리보기
 정적 파일 서버에서 프로젝트 루트를 제공할 수 있습니다. Service Worker와 PWA 설치에는 HTTPS 또는 localhost가 필요합니다. 프로젝트 데이터는 현재 브라우저의 IndexedDB에 저장되므로, 브라우저 데이터 삭제 전 JSON 백업을 권장합니다.
+
+## Media generation setup
+
+- Image: Cloudflare Workers AI binding is declared in `wrangler.toml`; verify Workers AI access, model availability, and account quota.
+- Video: configure the server-side secret with `npx wrangler secret put FAL_KEY`. The default queue model is `fal-ai/ltx-video`.
+- Deploy the Worker with `npm run deploy` after secrets are configured.
+
+Image generation uses Workers AI usage. Video generation calls fal.ai and can incur provider charges. The key is never stored in browser code. This MVP does not yet include login, per-user quotas, R2 media storage, audio generation, or a complete editing/rendering timeline.
