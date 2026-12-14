@@ -24,7 +24,7 @@ async function callExternal(env, messages) {
       model: env.OPENAI_MODEL,
       messages,
       temperature: 0.7,
-      max_tokens: 1200
+      max_tokens: 2400
     }),
     signal: AbortSignal.timeout(45000)
   });
