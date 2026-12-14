@@ -176,7 +176,7 @@ function renderQueue(project) {
 function renderAgent(project) {
   ensureChatThread();
   const threads = chatThreads.map((thread) => `<button class="chat-thread-item ${thread.id === activeChatThreadId ? 'active' : ''}" data-chat-thread="${escapeHtml(thread.id)}"><b>${escapeHtml(thread.title || '새 대화')}</b><small>${escapeHtml(thread.updatedAt ? formatDate(thread.updatedAt) : '방금')}</small></button>`).join('');
-  const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '나'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (message.provider === 'error' ? '연결 오류' : 'HOON AI AGENT') : '나'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
+  const messages = chat.map((message) => { const files = (message.attachments || []).map((file) => '<span class="chat-attachment-chip">📎 ' + escapeHtml(file.name) + '</span>').join(''); const asset = project?.mediaAssets?.find((item) => item.id === message.mediaAssetId); const image = asset?.dataUrl ? '<div class="chat-generated-media"><img src="' + asset.dataUrl + '" alt="생성 이미지"><small>' + escapeHtml(asset.name || '생성 이미지') + '</small></div>' : ''; return '<article class="mm-message ' + message.role + '"><span class="mm-avatar">' + (message.role === 'assistant' ? '✳' : '나') + '</span><div class="mm-message-body"><small>' + (message.role === 'assistant' ? (message.provider === 'error' ? '연결 오류' : 'HOON AI AGENT') : '나') + '</small><p>' + escapeHtml(message.text).replace(/\\n/g, '<br>') + '</p>' + files + image + '</div></article>'; }).join('');
   const scenes = project?.scenes || [];
   const characters = project?.characters || [];
   const storyboardCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">STORYBOARD</span><h3>스토리보드</h3><p>AI가 분석한 장면 구성을 확인하고 수정할 수 있습니다.</p></div><button class="button button-quiet button-small" data-page="story">전체 편집 ↗</button></div>
@@ -336,7 +336,7 @@ async function generateSceneImage(form) {
     const sceneId = String(data.get('sceneId') || ''); const project = activeProject(); const scene = project?.scenes?.find((item) => item.id === sceneId);
     if (project) { project.mediaAssets ||= []; project.mediaAssets.unshift({ id: id(), name: 'AI 생성 이미지', type: result.mimeType || 'image/jpeg', dataUrl: lastGeneratedImage, prompt, createdAt: now(), source: 'generated' }); if (scene) { scene.generatedImage = lastGeneratedImage; scene.imagePrompt = prompt; } await persist(project); }
     mediaProviders.image = true; toast('이미지 생성이 완료됐어요.');
-  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.image; button.textContent = '✦ 이미지 생성'; } }
+  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = false; button.textContent = '✦ 이미지 생성'; } }
 }
 
 async function requestSceneVideo(form) {
@@ -348,7 +348,7 @@ async function requestSceneVideo(form) {
     activeVideoJob = { requestId: result.requestId, status: result.status, model: result.model, prompt, mode: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage ? 'image' : 'text' };
     const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<p>작업이 접수됐어요. ID: ' + escapeHtml(result.requestId) + '</p><p class="muted">상태: ' + escapeHtml(result.status) + '</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
     mediaProviders.video = true; toast('영상 생성 작업을 접수했어요. 완료까지 시간이 걸릴 수 있어요.');
-  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.video; button.textContent = '▶ 영상 생성 요청'; } }
+  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = false; button.textContent = '▶ 영상 생성 요청'; } }
 }
 
 async function checkSceneVideo() {
@@ -373,7 +373,7 @@ async function sendChat(message, attachments = []) {
   ensureChatThread();
   const activeThread = chatThreads.find((thread) => thread.id === activeChatThreadId);
   if (activeThread && activeThread.title === '새 대화') activeThread.title = text.slice(0, 34) || '새 대화';
-  chat.push({ role: 'user', text: baseText, attachments: attachments.map((file) => ({ name: file.name, type: file.type })) });
+  chat.push({ role: 'user', text: baseText, attachments: attachments.map((file) => ({ name: file.name, type: file.type, assetId: file.assetId || null })) });
   chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
   saveChatThreads();
   render();
