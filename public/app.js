@@ -46,8 +46,7 @@ function saveChatThreads() {
 }
 function updateAgentWork(stage, progress, detail = '') {
   agentWork = stage ? { stage, progress: Math.max(0, Math.min(100, Number(progress) || 0)), detail } : null;
-  const host = document.querySelector('#agent-work-progress-slot');
-  if (host) host.innerHTML = agentWork ? agentWorkMarkup() : '';
+  document.querySelectorAll('#agent-work-progress-slot, [data-agent-work-progress-slot]').forEach((host) => { host.innerHTML = agentWork ? agentWorkMarkup() : ''; });
 }
 function agentWorkMarkup() {
   if (!agentWork) return '';
@@ -146,7 +145,7 @@ function renderIntro() {
         <details><summary>이미지와 동영상도 실제로 생성되나요?</summary><p>가능합니다. 다만 이미지 모델 활성화와 영상 Provider 계정·서버 비밀 키 등 외부 연결이 완료되어야 합니다. 제공자 사용료가 발생할 수 있습니다.</p></details>
         <details><summary>체험 회원가입은 실제 계정인가요?</summary><p>현재 체험 프로필은 브라우저에 저장되는 로컬 데모입니다. 이메일·비밀번호 기반의 실제 계정이나 기기 간 로그인은 아직 제공하지 않습니다.</p></details>
       </div></section>
-      <section class="intro-process" data-reveal><div><span class="eyebrow">SIMPLE CREATIVE FLOW</span><h2>아이디어에서 작품까지, 한 단계씩.</h2></div><div class="intro-process-grid"><article><b>1. 이야기 들려주기</b><small>자연어로 아이디어와 원하는 분위기를 설명하세요.</small></article><article><b>2. 에이전트와 구체화</b><small>시놉시스, 캐릭터, 장면 구성을 함께 다듬으세요.</small></article><article><b>3. 직접 검토하고 제작</b><small>결과를 확인하고 필요한 부분을 수정하며 진행하세요.</small></article></div><p class="intro-disclosure">AI 기능은 연결된 모델과 제공자 상태에 따라 달라집니다. 미디어 생성·클라우드 동기화 등 일부 기능은 별도 연결이 필요합니다.</p></section><footer class="intro-footer" data-reveal><span>HOON AI ANIMATION STUDIO · <a href="./terms.html">이용약관</a> · <a href="./privacy.html">개인정보 처리방침</a></span><span>YOUR STORY DESERVES A STUDIO.</span></footer>
+      <section class="intro-process" data-reveal><div><span class="eyebrow">SIMPLE CREATIVE FLOW</span><h2>아이디어에서 작품까지, 한 단계씩.</h2></div><div class="intro-process-grid"><article><b>1. 이야기 들려주기</b><small>자연어로 아이디어와 원하는 분위기를 설명하세요.</small></article><article><b>2. 에이전트와 구체화</b><small>시놉시스, 캐릭터, 장면 구성을 함께 다듬으세요.</small></article><article><b>3. 직접 검토하고 제작</b><small>결과를 확인하고 필요한 부분을 수정하며 진행하세요.</small></article></div><p class="intro-disclosure">AI 기능은 연결된 모델과 제공자 상태에 따라 달라집니다. 미디어 생성·클라우드 동기화 등 일부 기능은 별도 연결이 필요합니다.</p></section><nav class="intro-legal-links" aria-label="서비스 법률 문서"><a href="./privacy.html"><span>POLICY</span><b>개인정보 처리방침</b><i>↗</i></a><a href="./terms.html"><span>TERMS</span><b>서비스 이용약관</b><i>↗</i></a></nav><footer class="intro-footer" data-reveal><span>HOON AI ANIMATION STUDIO · <a href="./terms.html">이용약관</a> · <a href="./privacy.html">개인정보 처리방침</a></span><span>YOUR STORY DESERVES A STUDIO.</span></footer>
     </main>`;
 }
 function initIntroScrollEffects() {
@@ -173,6 +172,8 @@ function initIntroScrollEffects() {
     const rect = artwork.getBoundingClientRect();
     const progress = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / (window.innerHeight + rect.height)));
     const shift = Math.round((0.5 - progress) * 84);
+    const mix = (from, to) => (from + (to - from) * progress).toFixed(1) + '%';
+    artwork.style.setProperty('--intro-morph-radius', `${mix(48,62)} ${mix(52,38)} ${mix(63,34)} ${mix(37,66)} / ${mix(43,58)} ${mix(38,63)} ${mix(62,37)} ${mix(57,42)}`);
     artwork.style.setProperty('--intro-parallax', shift + 'px');
     artwork.style.setProperty('--intro-parallax-near', Math.round(shift * 0.42) + 'px');
     artwork.style.setProperty('--intro-parallax-far', Math.round(shift * -0.34) + 'px');
@@ -292,7 +293,7 @@ function renderAgent(project) {
       </form>
     </section>
     ${showChatHistory ? `<div class="chat-drawer-backdrop" data-chat-overlay-close></div><aside class="chat-history-drawer" aria-label="채팅 기록"><div class="chat-drawer-heading"><div><span class="eyebrow">YOUR CONVERSATIONS</span><h2>채팅 기록</h2></div><button type="button" data-chat-history-toggle aria-label="기록 닫기">×</button></div><button class="chat-new-conversation" type="button" data-chat-new>＋ 새 채팅</button><div class="chat-drawer-list">${threads || '<p class="canvas-empty">아직 대화가 없습니다.</p>'}</div><p class="chat-drawer-note">대화 기록은 현재 브라우저에 저장됩니다.</p></aside>` : ''}
-    ${showChatCanvas ? `<div class="canvas-drawer-backdrop" data-chat-overlay-close></div><aside class="chat-canvas-drawer" aria-label="Canvas"><div class="canvas-drawer-heading"><div><span class="eyebrow">CREATIVE WORKSPACE</span><h2>Canvas</h2></div><button type="button" data-chat-canvas-toggle aria-label="Canvas 닫기">×</button></div><nav class="canvas-tabs" aria-label="Canvas sections"><button data-canvas-tab="storyboard" class="${canvasTab==='storyboard'?'active':''}">Storyboard</button><button data-canvas-tab="scenes" class="${canvasTab==='scenes'?'active':''}">Scenes</button><button data-canvas-tab="characters" class="${canvasTab==='characters'?'active':''}">Characters</button></nav>${canvasContent}</aside>` : ''}
+    ${showChatCanvas ? `<div class="canvas-drawer-backdrop" data-chat-overlay-close></div><aside class="chat-canvas-drawer" aria-label="Canvas"><div class="canvas-drawer-heading"><div><span class="eyebrow">CREATIVE WORKSPACE</span><h2>Canvas</h2></div><button type="button" data-chat-canvas-toggle aria-label="Canvas 닫기">×</button></div><div data-agent-work-progress-slot class="canvas-agent-work-slot">${agentWorkMarkup()}</div><nav class="canvas-tabs" aria-label="Canvas sections"><button data-canvas-tab="storyboard" class="${canvasTab==='storyboard'?'active':''}">Storyboard</button><button data-canvas-tab="scenes" class="${canvasTab==='scenes'?'active':''}">Scenes</button><button data-canvas-tab="characters" class="${canvasTab==='characters'?'active':''}">Characters</button></nav>${canvasContent}</aside>` : ''}
   </main>`;
 }
 function renderMedia(project) {
@@ -631,7 +632,7 @@ async function buildStoryboardFromIdea(form, fromChat = false, sourceContext = '
     chat.push({ role: 'assistant', text: '스토리 분석을 마쳤어요. ' + project.scenes.length + '개 씬과 ' + project.characters.length + '명의 캐릭터를 Canvas에 반영했습니다. 내용을 검토한 뒤 수정할 수 있어요.', provider: result.provider || 'external' });
     finishAgentWork('스토리보드와 캐릭터 구성을 저장했습니다.');
     saveChatThreads(); canvasTab = 'storyboard'; currentPage = 'agent'; render(); toast('스토리보드와 캐릭터 구성을 프로젝트에 반영했어요.');
-  } catch (error) { chat.pop(); chat.push({ role: 'assistant', text: '스토리보드 생성에 실패했습니다. ' + error.message, provider: 'error' }); finishAgentWork('스토리보드 생성에 실패했습니다.'); saveChatThreads(); render(); toast('스토리보드 생성 실패: ' + error.message, 'error'); }
+  } catch (error) { chat.pop(); chat.push({ role: 'assistant', text: '스토리보드 생성에 실패했습니다. ' + error.message + '\\n\\n연결 상태를 확인하거나 장면 수를 줄여 다시 요청해 주세요.', provider: 'error' }); finishAgentWork(error.message || '스토리보드 생성에 실패했습니다.', '생성 실패'); saveChatThreads(); render(); toast('스토리보드 생성 실패: ' + error.message, 'error'); }
   finally { const current = document.querySelector('#storyboard-form button[type="submit"]'); if (current) { current.disabled = false; current.textContent = '✦ AI로 스토리 분석 및 스토리보드 생성'; } }
 }
 
