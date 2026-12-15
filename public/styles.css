@@ -1333,3 +1333,117 @@ html:has(.agent-fullscreen),body:has(.agent-fullscreen),body:has(.agent-fullscre
 .feature-card{background:linear-gradient(145deg,#fff,#f8f8ff 70%,#f2fafb)!important}
 .feature-card:hover{border-color:#d3cafa!important;box-shadow:0 15px 32px rgba(76,70,135,.10)!important}
 @media(max-width:760px){.agent-chat-messages{padding:14px 9px!important;gap:13px!important}.agent-chat-messages .mm-message-text{font-size:14px;line-height:1.72}.agent-chat-composer{width:calc(100% - 16px)!important;margin:5px auto max(7px,env(safe-area-inset-bottom))!important}.chat-thread-row{gap:4px;padding:4px}.chat-thread-delete{width:32px;height:32px;flex-basis:32px}}
+
+
+/* v18 — premium landing motion, opaque single navigation and dashboard polish */
+@media(max-width:760px){
+  /* The compact bottom navigation replaces the desktop sidebar navigation.
+     Keeping both fixed caused the doubled/offset menu visible in the supplied screenshot. */
+  .app-shell>.sidebar{display:none!important}
+  .app-shell>.bottom-nav{
+    z-index:100!important;
+    isolation:isolate!important;
+    overflow:hidden!important;
+    background:#fff!important;
+    border:1px solid #e3e7f0!important;
+    box-shadow:0 9px 30px rgba(48,61,102,.14)!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  .app-shell>.bottom-nav button{position:relative;z-index:1}
+  .app-shell>.bottom-nav button.active{
+    background:linear-gradient(135deg,#eeeaff 0%,#eaf7f7 100%)!important;
+    outline:0!important;
+    border:0!important;
+    box-shadow:none!important;
+  }
+}
+@media(min-width:761px){
+  .app-shell>.sidebar{background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .app-shell>.topbar{background:rgba(255,255,255,.98)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+.intro-page{
+  position:relative;isolation:isolate;overflow:clip;
+  background:
+    radial-gradient(ellipse at 78% 15%,rgba(160,143,231,.22),transparent 31%),
+    radial-gradient(ellipse at 12% 62%,rgba(111,193,201,.16),transparent 34%),
+    radial-gradient(ellipse at 80% 92%,rgba(222,185,220,.16),transparent 30%),
+    linear-gradient(145deg,#fcfdff 0%,#f3f4ff 48%,#eef9f9 100%)!important;
+}
+.intro-page:before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;opacity:.38;
+  background-image:linear-gradient(rgba(128,139,177,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(128,139,177,.055) 1px,transparent 1px);
+  background-size:54px 54px;mask-image:linear-gradient(to bottom,#000,transparent 72%);
+}
+.intro-nav{
+  position:sticky;top:0;z-index:20;
+  background:rgba(255,255,255,.97)!important;
+  border-bottom:1px solid #e4e8f1!important;
+  box-shadow:0 5px 22px rgba(51,65,104,.055);
+}
+.intro-hero{min-height:620px;position:relative}
+.intro-copy{max-width:720px}
+.intro-art{will-change:transform;transition:filter .35s ease}
+.intro-film-core{animation:intro-core-float 6s ease-in-out infinite;will-change:transform}
+.intro-film-ring{animation:intro-ring-drift 28s linear infinite}
+.intro-float{transition:transform .35s ease,box-shadow .35s ease}
+.intro-float-a{animation:intro-card-float 7s ease-in-out infinite}
+.intro-float-b{animation:intro-card-float 8s ease-in-out -2s infinite}
+.intro-float-c{animation:intro-card-float 9s ease-in-out -4s infinite}
+.intro-benefits article,.intro-faq,.intro-process{
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(247,247,255,.94) 58%,rgba(239,249,249,.94))!important;
+  border:1px solid rgba(222,227,241,.96)!important;
+  box-shadow:0 15px 38px rgba(57,70,112,.075);
+  border-radius:20px;
+}
+.intro-benefits article{transition:transform .25s ease,box-shadow .25s ease}
+.intro-benefits article:hover{transform:translateY(-4px);box-shadow:0 18px 38px rgba(75,86,140,.11)}
+.intro-faq{padding:32px clamp(18px,4vw,44px);margin:22px auto 26px;max-width:1450px;width:100%}
+.intro-faq-heading h2{color:#2e3954;font-size:25px;margin:9px 0}
+.intro-faq-heading p{color:#7d899f;font-size:12px}
+.intro-faq-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.intro-faq-list details{padding:15px 17px;border:1px solid #e5e9f2;border-radius:14px;background:rgba(255,255,255,.86)}
+.intro-faq-list summary{color:#3b4660;font-size:12px;font-weight:750;cursor:pointer;line-height:1.6}
+.intro-faq-list details p{color:#7c879d;font-size:11px;line-height:1.8;margin:10px 0 0}
+.intro-process{padding:28px clamp(18px,4vw,38px);margin-top:18px}
+.intro-process-grid article{background:linear-gradient(145deg,#fff,#f7f7ff 65%,#eff8f8)!important;border:1px solid #e6eaf3!important;border-radius:14px}
+.intro-footer{padding:22px 0;margin-top:20px}
+.intro-reveal{opacity:0;transform:translateY(24px);transition:opacity .75s ease,transform .75s cubic-bezier(.2,.7,.2,1)}
+.intro-reveal.is-visible{opacity:1;transform:translateY(0)}
+.intro-art .intro-film-core{transform:translate3d(0,calc(var(--intro-parallax,0px)*-.55),0)}
+.intro-art .intro-float{transform:translate3d(0,calc(var(--intro-parallax,0px)*.28),0)}
+@keyframes intro-core-float{0%,100%{filter:drop-shadow(0 8px 15px rgba(119,104,190,.08))}50%{filter:drop-shadow(0 20px 23px rgba(119,104,190,.2))}}
+@keyframes intro-ring-drift{to{rotate:360deg}}
+@keyframes intro-card-float{0%,100%{translate:0 0}50%{translate:0 -9px}}
+.studio-welcome{
+  background:
+    radial-gradient(ellipse at 90% 10%,rgba(166,150,235,.22),transparent 34%),
+    radial-gradient(ellipse at 5% 100%,rgba(112,193,199,.15),transparent 36%),
+    linear-gradient(125deg,#fff 0%,#f5f4ff 52%,#edf8f8 100%)!important;
+  border:1px solid #e2e6f1!important;
+  box-shadow:0 18px 44px rgba(56,68,111,.085)!important;
+}
+.agent-launch-card{
+  background:linear-gradient(120deg,#fff 0%,#f3f0ff 55%,#eef9f8 100%)!important;
+  border:1px solid #e2e6f1!important;
+  box-shadow:0 12px 30px rgba(61,73,117,.07)!important;
+}
+.overview-card,.feature-card{
+  background:linear-gradient(145deg,#fff 0%,#f8f8ff 62%,#f0f9f9 100%)!important;
+  border:1px solid #e3e8f1!important;
+  box-shadow:0 10px 27px rgba(52,66,108,.065)!important;
+}
+.overview-card:hover{transform:translateY(-2px);transition:transform .2s ease,box-shadow .2s ease}
+.feature-card{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+@media(max-width:760px){
+  .intro-page{padding:0 16px}
+  .intro-hero{padding-top:34px}
+  .intro-art{height:300px;margin-top:6px}
+  .intro-faq-list{grid-template-columns:1fr}
+  .intro-faq{padding:23px 15px}
+  .intro-benefits{margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .intro-reveal{opacity:1!important;transform:none!important;transition:none!important}
+  .intro-film-core,.intro-film-ring,.intro-float-a,.intro-float-b,.intro-float-c{animation:none!important}
+}
