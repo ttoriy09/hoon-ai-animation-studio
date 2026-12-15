@@ -546,7 +546,12 @@ async function pollAutonomousVideoJobs(projectId) {
       }
     } catch (error) { job.lastError = String(error.message || error).slice(0, 180); }
   }
-  project.production ||= {}; project.production.status = 'video_generating'; project.production.updatedAt = now(); await persist(project);
+  project.production ||= {}; project.production.status = 'video_generating'; project.production.updatedAt = now();
+  project.tasks ||= [];
+  const completedCount = (project.videoJobs || []).filter((job) => job.status === 'COMPLETED').length;
+  updateAgentWork('영상 생성 진행 중', Math.min(96, 72 + Math.round(completedCount / Math.max(1, project.videoJobs.length) * 24)), completedCount + '/' + project.videoJobs.length + '개 장면 영상이 완료됐습니다.');
+  if (currentPage === 'agent') render();
+  await persist(project);
   const stillPending = (project.videoJobs || []).some((job) => job.requestId && !['COMPLETED','FAILED'].includes(job.status));
   if (stillPending) {
     const timer = setTimeout(() => pollAutonomousVideoJobs(projectId), 15000); autonomousVideoTimers.set(projectId, timer);
@@ -646,7 +651,7 @@ async function sendChat(message, attachments = []) {
   try {
     const project = activeProject();
     learnProductionPreferences(project, baseText);
-    const autonomousIntent = /(?:애니메이션|동영상|영상|만화).{0,28}(?:만들고 싶|만들어 ?줘|제작해 ?줘|제작하고 싶|만들자|만들어볼래)|(?:만들고 싶|만들어 ?줘|제작해 ?줘).{0,24}(?:애니메이션|동영상|영상|만화)/i.test(baseText);
+    const autonomousIntent = /(?:애니메이션|동영상|영상|만화).{0,28}(?:만들고 싶|만들어 ?(?:줘|주세요)|제작해 ?(?:줘|주세요)|제작하고 싶|만들자|만들어볼래)|(?:만들고 싶|만들어 ?줘|제작해 ?줘).{0,24}(?:애니메이션|동영상|영상|만화)/i.test(baseText);
     if (autonomousIntent) {
       const result = await runAutonomousAnimation(baseText, project, activeChatThreadId);
       const summary = '자율 제작 계획을 구성했어요.\\n프로젝트: ' + result.project.title + '\\n시나리오·캐릭터·스토리보드: ' + result.project.scenes.length + '개 장면 반영 완료.\\n이미지 생성: ' + (result.canImage ? '연결된 이미지 모델로 처리' : '모델 연결 필요') + '\\n영상 생성: ' + (result.canVideo ? result.queuedVideos + '개 장면 작업 접수' : '영상 모델 연결 필요') + (result.failedVideos ? ' (' + result.failedVideos + '개 실패)' : '') + '\\n\\nCanvas에서 장면을 확인할 수 있어요. 영상 작업은 생성 대기열에서 계속 처리됩니다.';
