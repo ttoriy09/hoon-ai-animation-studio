@@ -255,7 +255,7 @@ function deleteChatThread(threadId) {
 function renderAgent(project) {
   ensureChatThread();
   const threads = chatThreads.map((thread) => `<div class="chat-thread-row ${thread.id === activeChatThreadId ? 'active' : ''}"><button class="chat-thread-open" type="button" data-chat-thread="${escapeHtml(thread.id)}"><b>${escapeHtml(thread.title || '새 대화')}</b><small>${escapeHtml(thread.updatedAt ? formatDate(thread.updatedAt) : '방금')}</small></button><button class="chat-thread-delete" type="button" data-chat-thread-delete="${escapeHtml(thread.id)}" aria-label="채팅방 삭제" title="채팅방 삭제">×</button></div>`).join('');
-  const messages = chat.map((message) => { const files = (message.attachments || []).map((file) => '<span class="chat-attachment-chip">📎 ' + escapeHtml(file.name) + '</span>').join(''); const asset = project?.mediaAssets?.find((item) => item.id === message.mediaAssetId); const image = asset?.dataUrl ? '<div class="chat-generated-media"><img src="' + asset.dataUrl + '" alt="생성 이미지"><small>' + escapeHtml(asset.name || '생성 이미지') + '</small></div>' : ''; return '<article class="mm-message ' + message.role + '"><span class="mm-avatar">' + (message.role === 'assistant' ? '✳' : '나') + '</span><div class="mm-message-body"><small>' + (message.role === 'assistant' ? (message.provider === 'error' ? '연결 오류' : 'HOON AI AGENT') : '나') + '</small><div class="mm-message-text">' + formatChatText(message.text) + '</div>' + files + image + '</div></article>'; }).join('');
+  const messages = chat.map((message, index) => { const files = (message.attachments || []).map((file) => '<span class="chat-attachment-chip">📎 ' + escapeHtml(file.name) + '</span>').join(''); const asset = project?.mediaAssets?.find((item) => item.id === message.mediaAssetId); const image = asset?.dataUrl ? '<div class="chat-generated-media"><img src="' + asset.dataUrl + '" alt="생성 이미지"><small>' + escapeHtml(asset.name || '생성 이미지') + '</small></div>' : ''; return '<article class="mm-message ' + message.role + '"><span class="mm-avatar">' + (message.role === 'assistant' ? '✳' : '나') + '</span><div class="mm-message-body"><div class="mm-message-head"><small>' + (message.role === 'assistant' ? (message.provider === 'error' ? '연결 오류' : 'HOON AI AGENT') : '나') + '</small><button type="button" class="chat-copy-button" data-copy-message="' + index + '" aria-label="메시지 내용 복사" title="내용 복사">복사</button></div><div class="mm-message-text">' + formatChatText(message.text) + '</div>' + files + image + '</div></article>'; }).join('');
   const scenes = project?.scenes || [];
   const characters = project?.characters || [];
   const storyboardCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">STORYBOARD</span><h3>스토리보드</h3><p>AI가 분석한 장면 구성을 확인하고 수정할 수 있습니다.</p></div><button class="button button-quiet button-small" data-page="story">전체 편집 ↗</button></div>
@@ -500,8 +500,16 @@ async function sendChat(message, attachments = []) {
   }
   try {
     const project = activeProject();
-    const storyboardIntent = /스토리보드.*(?:생성|만들|작성)|(?:씬|장면).*(?:구성|생성|스토리보드로)/i.test(baseText);
-    if (storyboardIntent) { updateAgentWork('스토리보드 구성', 24, '원안과 프로젝트 정보를 바탕으로 장면 구성을 준비합니다.'); await buildStoryboardFromIdea(baseText, true); return; }
+    const storyboardIntent = /(?:스토리보드|콘티).*(?:생성|만들|작성|반영|적용|업데이트|갱신)|(?:시나리오|대본|원안).*(?:스토리보드|콘티).*(?:반영|적용|만들|작성|구성)|(?:반영|적용|옮겨|변환).*(?:스토리보드|콘티)|(?:씬|장면).*(?:구성|생성|스토리보드로)/i.test(baseText);
+    if (storyboardIntent) {
+      if (!project) throw new Error('스토리보드를 반영할 프로젝트를 먼저 선택해 주세요.');
+      const recentContext = chat.slice(-12).map((item) => (item.role === 'user' ? '사용자: ' : '에이전트: ') + String(item.text || '').slice(0, 1800)).join('\\n');
+      const sceneContext = (project.scenes || []).map((scene, i) => '기존 장면 ' + (i + 1) + ': ' + [scene.title, scene.location, scene.description, scene.dialogue, scene.camera].filter(Boolean).join(' / ')).join('\\n');
+      const castContext = (project.characters || []).map((character) => [character.name, character.age, character.personality, character.appearance, character.notes].filter(Boolean).join(' | ')).join('\\n');
+      const storyboardBrief = ['사용자 요청: ' + baseText, '프로젝트 원안: ' + (project.storyIdea || project.description || ''), '현재 시놉시스: ' + (project.synopsis || ''), '기존 시나리오 및 장면: ' + sceneContext, '기존 캐릭터 설정(이름·외형·성격 유지): ' + castContext, '최근 대화 맥락: ' + recentContext].join('\\n\\n');
+      updateAgentWork('시나리오를 스토리보드로 변환', 24, '대화와 프로젝트의 시나리오·캐릭터 정보를 모아 장면별 구성으로 변환합니다.');
+      await buildStoryboardFromIdea(baseText, true, storyboardBrief); return;
+    }
     const mediaIntent = /(?:이미지|그림|포스터|일러스트).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
       updateAgentWork(mediaIntent === 'image' ? '이미지 생성 요청' : '영상 생성 요청', 32, '프롬프트와 참조 자료를 생성 모델에 전달합니다.');
