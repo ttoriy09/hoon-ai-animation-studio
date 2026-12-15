@@ -8,7 +8,7 @@ This branch adds the initial D1 schema only. It does **not** create Cloudflare r
 - R2 bucket: `hoon-ai-animation-studio-files`
 - D1 binding name: `DB`
 - R2 binding name: `FILES`
-- Per-file application limit: 230 MiB (241,172,480 bytes)
+- Per-file application limit: 230 MB (230,000,000 bytes)
 
 ## Create resources
 
