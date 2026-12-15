@@ -187,7 +187,20 @@ export default {
     }
 
     if (url.pathname.startsWith("/api/")) return json({ error: "요청한 API 경로를 찾을 수 없습니다." }, 404, headers);
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const assetHeaders = new Headers(assetResponse.headers);
+    if (url.pathname === "/" || url.pathname.endsWith(".html")) {
+      assetHeaders.set("cache-control", "no-store, no-cache, must-revalidate");
+      assetHeaders.set("pragma", "no-cache");
+      assetHeaders.set("expires", "0");
+    } else if (/\\.(js|css|webmanifest)$/i.test(url.pathname)) {
+      assetHeaders.set("cache-control", "no-cache, must-revalidate");
+    }
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers: assetHeaders
+    });
   }
 };
 
