@@ -1523,3 +1523,24 @@ html:has(.agent-fullscreen),body:has(.agent-fullscreen),body:has(.agent-fullscre
 .mm-message.assistant .mm-message-body{background:linear-gradient(135deg,rgba(255,255,255,.98),rgba(248,246,255,.97) 58%,rgba(239,250,250,.94));border-color:rgba(185,177,225,.36)}
 .mm-message.user .mm-message-body{background:linear-gradient(135deg,#f1edff,#eaf8fa);border-color:rgba(150,137,214,.32)}
 @media(max-width:640px){.canvas-production-status{padding:11px 12px}.canvas-production-status b{font-size:11px}}
+
+
+/* Clear vertical production timeline and reliable chat retry */
+.agent-work-vertical{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:13px 16px!important;border-radius:17px!important}
+.agent-work-vertical .agent-work-top{display:flex;align-items:center;justify-content:space-between}
+.agent-work-steps{list-style:none;display:flex;flex-direction:column;gap:0;margin:2px 0 0;padding:0 0 0 3px}
+.agent-work-steps li{display:flex;align-items:center;gap:10px;min-height:28px;position:relative;color:#9299aa;font-size:11px;font-weight:650}
+.agent-work-steps li:not(:last-child):before{content:"";position:absolute;left:10px;top:22px;width:1px;height:14px;background:#e4e0f2}
+.agent-work-step-dot{z-index:1;display:grid;place-items:center;flex:0 0 21px;width:21px;height:21px;border-radius:50%;border:1px solid #e4e1ef;background:#fff;color:#9992b5;font-size:9px;font-weight:800}
+.agent-work-steps li.is-done{color:#6e8c8c}
+.agent-work-steps li.is-done .agent-work-step-dot{border-color:#a8d8d3;background:#eaf8f5;color:#388d82}
+.agent-work-steps li.is-active{color:#554b91;font-weight:850}
+.agent-work-steps li.is-active .agent-work-step-dot{border-color:#9886db;background:linear-gradient(135deg,#eee9ff,#e8f7fa);color:#6855b5;box-shadow:0 0 0 4px rgba(145,129,218,.09)}
+.agent-work-vertical .agent-work-track{display:none}
+.agent-work-vertical .agent-work-stage{display:grid;gap:3px;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.62)}
+.agent-work-vertical .agent-work-stage b{font-size:12px;color:#48456d}
+.agent-work-vertical .agent-work-stage small{font-size:10px;line-height:1.55;color:#788197}
+.agent-work-vertical .agent-work-note{font-size:9px;color:#9299a9}
+.chat-retry-row{display:flex;justify-content:flex-start;margin-top:12px}
+.chat-retry-button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border:1px solid rgba(139,123,207,.32);border-radius:11px;background:linear-gradient(120deg,#f2edff,#edf9fa);color:#6556a4;font-size:11px;font-weight:800;cursor:pointer}
+.chat-retry-button:hover{border-color:#9989d5;box-shadow:0 5px 14px rgba(104,89,168,.12)}
