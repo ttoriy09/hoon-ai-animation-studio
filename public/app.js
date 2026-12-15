@@ -14,7 +14,7 @@ let accountMode = 'login';
 let profile = (() => { try { return JSON.parse(localStorage.getItem('hoon-profile') || '{}'); } catch { return {}; } })();
 let demoSession = localStorage.getItem('hoon-demo-session') === '1';
 let selectedSceneId = null;
-let chat = [{ role: 'assistant', text: '안녕하세요. 어떤 이야기를 만들고 싶으신가요?' }];
+let chat = [];
 let chatThreads = (() => { try { return JSON.parse(localStorage.getItem('hoon-chat-threads') || '[]'); } catch { return []; } })();
 let activeChatThreadId = localStorage.getItem('hoon-active-chat-thread') || null;
 let canvasTab = 'storyboard';
@@ -71,11 +71,11 @@ function ensureChatThread() {
   let current = chatThreads.find((thread) => thread.id === activeChatThreadId);
   if (!current) { current = chatThreads[0]; activeChatThreadId = current.id; }
   chat = Array.isArray(current.messages) ? current.messages : [];
-  if (!chat.length) chat = [{ role: 'assistant', text: '안녕하세요. 어떤 이야기를 만들고 싶으신가요?' }];
+  if (!chat.length) chat = [];
   saveChatThreads();
 }
 function createChatThread() {
-  const thread = { id: id(), title: '새 대화', projectId: activeProject()?.id || null, updatedAt: now(), messages: [{ role: 'assistant', text: '새 대화를 시작했어요. 만들고 싶은 이야기를 알려주세요.' }] };
+  const thread = { id: id(), title: '새 대화', projectId: activeProject()?.id || null, updatedAt: now(), messages: [] };
   chatThreads.unshift(thread); activeChatThreadId = thread.id; chat = thread.messages; saveChatThreads(); currentPage = 'agent'; render();
 }
 function openChatThread(threadId) {
@@ -216,8 +216,7 @@ function renderAgent(project) {
       </div>
     </header>
     <section class="chat-main-column">
-      <div class="chat-welcome-label"><span class="chat-brand-orb">✦</span><h1>무엇을 만들어 볼까요?</h1><p>${escapeHtml(project?.title || '프로젝트를 선택하지 않았어요')} · 이야기부터 이미지와 영상 제작까지 대화로 진행하세요.</p></div>
-      <div id="agent-work-progress-slot">${agentWorkMarkup()}</div><div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">아이디어나 키워드를 자유롭게 이야기해 주세요.</div>'}</div>
+      <div id="agent-work-progress-slot">${agentWorkMarkup()}</div><div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">메시지를 입력해 대화를 시작하세요.</div>'}</div>
       <form id="chat-form" class="agent-chat-composer">
         <div class="chat-composer-attachment-row"><button type="button" class="chat-attach-trigger" data-action="attach-chat-file">＋</button><span>파일 첨부</span><small>텍스트 문서 · 이미지</small></div>
         <div id="chat-pending-files" class="chat-pending-files"></div>
