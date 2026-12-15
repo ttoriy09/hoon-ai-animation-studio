@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoon-ai-animation-studio-shell-v15';
+const CACHE_NAME = 'hoon-ai-animation-studio-shell-v16';
 const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg', './terms.html', './privacy.html'];
 
 self.addEventListener('install', (event) => {
@@ -43,12 +43,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const pathname = new URL(request.url).pathname;
+  if (pathname.startsWith('/api/')) return;
+  // Network-first for application assets: deploys must not be hidden by an old app.js/styles.css.
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-      if (response.ok && response.type === 'basic') {
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
-      }
-      return response;
-    }).catch(() => Response.error()))
+    fetch(request)
+      .then((response) => {
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request).then((cached) => cached || Response.error()))
   );
 });
