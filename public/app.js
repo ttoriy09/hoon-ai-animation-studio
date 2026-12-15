@@ -50,11 +50,13 @@ function updateAgentWork(stage, progress, detail = '') {
 }
 function agentWorkMarkup() {
   if (!agentWork) return '';
-  return `<section class="agent-work-progress" role="status" aria-live="polite">
-    <div class="agent-work-top"><span class="agent-work-indicator"><i></i> AI 작업 진행 중</span><b>${agentWork.progress}%</b></div>
-    <div class="agent-work-track" role="progressbar" aria-label="AI 작업 단계별 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${agentWork.progress}"><i style="width:${agentWork.progress}%"></i></div>
+  const steps = ['요청 분석', '시나리오 · 캐릭터', '스토리보드', '이미지 생성', '영상 생성', '결과 저장'];
+  const active = /실패|오류/.test(agentWork.stage) ? -1 : agentWork.progress >= 96 ? 5 : agentWork.progress >= 68 ? 4 : agentWork.progress >= 30 ? 3 : agentWork.progress >= 20 ? 2 : agentWork.progress >= 12 ? 1 : 0;
+  return `<section class="agent-work-progress agent-work-vertical" role="status" aria-live="polite">
+    <div class="agent-work-top"><span class="agent-work-indicator"><i></i> AI 작업 진행 현황</span><b>${agentWork.progress}%</b></div>
+    <ol class="agent-work-steps">${steps.map((step,index)=>'<li class="'+(index<active?'is-done':index===active?'is-active':'')+'"><span class="agent-work-step-dot">'+(index<active?'✓':String(index+1).padStart(2,'0'))+'</span><span>'+step+'</span></li>').join('')}</ol>
     <div class="agent-work-stage"><b>${escapeHtml(agentWork.stage)}</b><small>${escapeHtml(agentWork.detail || '현재 단계가 진행 중입니다.')}</small></div>
-    <small class="agent-work-note">단계 기준 진행 표시 · 모델 내부의 실시간 처리율은 제공되지 않습니다.</small>
+    <small class="agent-work-note">단계별 상태 표시이며 모델 내부의 실시간 처리율과는 다를 수 있습니다.</small>
   </section>`;
 }
 function finishAgentWork(detail = '요청한 작업이 완료되었습니다.', stage = '완료') {
@@ -189,6 +191,7 @@ function initIntroScrollEffects() {
   updateArtwork();
 }
 function render() {
+  const preservedPageScroll = window.scrollY;
   if (currentPage === 'intro') { app.innerHTML = renderIntro(); initIntroScrollEffects(); return; }
   const project = activeProject();
   const navButton = ([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`;
@@ -196,6 +199,7 @@ function render() {
   const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'media' ? renderMedia(project) : currentPage === 'agent' ? renderAgent(project) : currentPage === 'account' ? renderAccount() : renderSettings();
   app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#home" data-page="home"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>ANIMATION STUDIO</small></span></a><div class="workspace-label">MY STUDIO</div><div class="project-switcher"><span class="switcher-dot"></span><span><b>${escapeHtml(project?.title || '프로젝트 선택')}</b><small>로컬 프로젝트</small></span><button aria-label="프로젝트 목록" data-page="projects">⌄</button></div><nav>${nav}</nav><div class="sidebar-bottom"><button class="profile profile-button" data-page="account"><span class="avatar">${escapeHtml((profile.displayName || '감독').slice(0,1))}</span><span><b>${escapeHtml(profile.displayName || '감독 워크스페이스')}</b><small>프로필 및 계정 설정</small></span><span class="more">↗</span></button></div></aside><main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>HOON Studio</span><span>/</span><b>${(currentPage === 'account' ? '프로필 · 계정' : navItems.find(([key]) => key === currentPage)?.[2]) || '대시보드'}</b></div><div class="top-actions"><span class="connection"><i></i><span data-network>확인 중</span></span><span class="save-status"><i>✓</i><span data-save-state>모든 변경사항이 기기에 저장됩니다</span></span><button class="button button-quiet button-small" data-page="intro">소개 페이지</button><button class="icon-button account-top-button" data-page="account" title="프로필 및 계정">◉</button><button class="icon-button import-top-button" data-action="import" title="프로젝트 가져오기">⇧</button><button class="button button-primary button-small" data-action="new-project"><span>＋</span> 새 프로젝트</button></div></header><div class="page-content">${content}</div><footer class="footer-note"><span>HOON Studio · 로컬 제작 공간</span><span>AI 생성 · 제공자 연결 상태에 따라 사용 가능</span></footer></main><nav class="bottom-nav" aria-label="주요 메뉴"><button data-page="home" class="${currentPage === 'home' ? 'active' : ''}"><span>⌂</span>홈</button><button data-page="projects" class="${currentPage === 'projects' ? 'active' : ''}"><span>▧</span>프로젝트</button><button data-page="agent" class="${currentPage === 'agent' ? 'active' : ''}"><span>✳</span>AI 채팅</button><button data-page="story" class="${currentPage === 'story' ? 'active' : ''}"><span>▤</span>스토리</button><button data-page="media" class="${currentPage === 'media' ? 'active' : ''}"><span>◈</span>미디어</button></nav></div><input id="import-file" type="file" accept="application/json,.json" hidden /><div id="toast" role="status" class="toast"></div><dialog id="project-dialog" class="modal"><form id="project-form"><div class="modal-heading"><span class="eyebrow">새로운 시작</span><button type="button" class="icon-button" data-action="close-modal">×</button></div><h2>새 프로젝트 만들기</h2><p class="muted">프로젝트 정보는 이 기기에 저장되며 오프라인에서도 수정할 수 있어요.</p><label>작품 제목<input name="title" required maxlength="80" placeholder="예: 별빛을 배달하는 토끼" /></label><label>한 줄 소개<textarea name="description" rows="3" placeholder="어떤 이야기를 만들고 싶나요?"></textarea></label><div class="form-row"><label>장르<input name="genre" placeholder="판타지 · 어드벤처" /></label><label>러닝타임(분)<input name="runtime" type="number" min="1" value="10" /></label></div><label>화면 비율<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>2.39:1</option></select></label><div class="modal-actions"><button type="button" class="button button-quiet" data-action="close-modal">취소</button><button class="button button-primary" type="submit">프로젝트 만들기 <span>→</span></button></div></form></dialog>`;
   updateNetwork();
+  requestAnimationFrame(() => window.scrollTo({ top: preservedPageScroll, behavior: 'instant' }));
 }
 function pageHeader(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
@@ -261,7 +265,7 @@ function deleteChatThread(threadId) {
 function renderAgent(project) {
   ensureChatThread();
   const threads = chatThreads.map((thread) => `<div class="chat-thread-row ${thread.id === activeChatThreadId ? 'active' : ''}"><button class="chat-thread-open" type="button" data-chat-thread="${escapeHtml(thread.id)}"><b>${escapeHtml(thread.title || '새 대화')}</b><small>${escapeHtml(thread.updatedAt ? formatDate(thread.updatedAt) : '방금')}</small></button><button class="chat-thread-delete" type="button" data-chat-thread-delete="${escapeHtml(thread.id)}" aria-label="채팅방 삭제" title="채팅방 삭제">×</button></div>`).join('');
-  const messages = chat.map((message, index) => { const files = (message.attachments || []).map((file) => '<span class="chat-attachment-chip">📎 ' + escapeHtml(file.name) + '</span>').join(''); const asset = project?.mediaAssets?.find((item) => item.id === message.mediaAssetId); const image = asset?.dataUrl ? '<div class="chat-generated-media"><img src="' + asset.dataUrl + '" alt="생성 이미지"><small>' + escapeHtml(asset.name || '생성 이미지') + '</small></div>' : ''; return '<article class="mm-message ' + message.role + '"><span class="mm-avatar">' + (message.role === 'assistant' ? '✳' : '나') + '</span><div class="mm-message-body"><div class="mm-message-head"><small>' + (message.role === 'assistant' ? (message.provider === 'error' ? '연결 오류' : 'HOON AI AGENT') : '나') + '</small><button type="button" class="chat-copy-button" data-copy-message="' + index + '" aria-label="메시지 내용 복사" title="내용 복사">복사</button></div><div class="mm-message-text">' + formatChatText(message.text) + '</div>' + files + image + '</div></article>'; }).join('');
+  const messages = chat.map((message, index) => { const files = (message.attachments || []).map((file) => '<span class="chat-attachment-chip">📎 ' + escapeHtml(file.name) + '</span>').join(''); const asset = project?.mediaAssets?.find((item) => item.id === message.mediaAssetId); const image = asset?.dataUrl ? '<div class="chat-generated-media"><img src="' + asset.dataUrl + '" alt="생성 이미지"><small>' + escapeHtml(asset.name || '생성 이미지') + '</small></div>' : ''; return '<article class="mm-message ' + message.role + '"><span class="mm-avatar">' + (message.role === 'assistant' ? '✳' : '나') + '</span><div class="mm-message-body"><div class="mm-message-head"><small>' + (message.role === 'assistant' ? (message.provider === 'error' ? '응답 오류' : 'HOON AI AGENT') : '나') + '</small><button type="button" class="chat-copy-button" data-copy-message="' + index + '" aria-label="메시지 내용 복사" title="내용 복사">복사</button></div><div class="mm-message-text">' + formatChatText(message.text) + '</div>' + files + image + (message.provider === 'error' ? '<div class="chat-retry-row"><button type="button" class="chat-retry-button" data-retry-last>↻ 다시 보내기</button></div>' : '') + '</div></article>'; }).join('');
   const scenes = project?.scenes || [];
   const characters = project?.characters || [];
   const productionStatus = project?.production ? '<section class="canvas-production-status"><div><small>PRODUCTION PIPELINE</small><b>' + escapeHtml(({planning:'제작 기획 중',storyboard_ready:'스토리보드 준비 완료',images_ready:'장면 이미지 생성 완료',media_queued:'영상 생성 대기열 접수',video_generating:'영상 생성 중',video_ready:'영상 생성 완료',video_failed:'영상 생성 실패'})[project.production.status] || project.production.status) + '</b></div><span>' + (project.videoJobs || []).filter((job) => job.status === 'COMPLETED').length + ' / ' + (project.videoJobs || []).length + ' clips</span></section>' : '';
@@ -636,7 +640,7 @@ async function sendChat(message, attachments = []) {
   updateAgentWork('요청 분석', 12, '메시지와 첨부 자료를 확인하고 있습니다.');
   saveChatThreads();
   render();
-  const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
+  const scrollChat = () => { const panel = document.querySelector('#chat-messages'); if (panel) panel.scrollTo({ top: panel.scrollHeight, behavior: 'auto' }); };
   scrollChat();
   const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
   if (isLocalCommand) {
@@ -669,7 +673,7 @@ async function sendChat(message, attachments = []) {
       updateAgentWork('시나리오를 스토리보드로 변환', 24, '대화와 프로젝트의 시나리오·캐릭터 정보를 모아 장면별 구성으로 변환합니다.');
       await buildStoryboardFromIdea(baseText, true, storyboardBrief); return;
     }
-    const mediaIntent = /(?:이미지|그림|포스터|일러스트).*(?:생성|만들|그려)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상|애니메이션).*(?:생성|만들|제작)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로)/i.test(baseText) ? 'video' : '';
+    const mediaIntent = /(?:이미지|그림|포스터|일러스트).{0,24}(?:생성해 ?줘|만들어 ?줘|그려 ?줘)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상).{0,24}(?:생성해 ?줘|만들어 ?줘|변환해 ?줘)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로 만들어)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
       updateAgentWork(mediaIntent === 'image' ? '이미지 생성 요청' : '영상 생성 요청', 32, '프롬프트와 참조 자료를 생성 모델에 전달합니다.');
       if (!project) throw new Error('미디어 생성 결과를 저장할 프로젝트를 먼저 선택해 주세요.');
@@ -725,7 +729,11 @@ async function sendChat(message, attachments = []) {
     agentApiStatus = 'offline';
     agentApiProvider = 'none';
     chat.pop();
-    const reply = `AI 응답 생성에 실패했습니다.\\n${error.message}\\n\\n연결 상태를 다시 확인하거나 잠시 후 재시도해 주세요.`;
+    const rawError = String(error?.message || '알 수 없는 오류');
+    const friendlyError = /MEDIA_GENERATION_ENABLED|Cloudflare Access|미디어 생성 기능은 보안 설정/i.test(rawError)
+      ? '현재 이미지·영상 생성 기능이 비활성화되어 있어요. 하지만 시나리오 기획, 캐릭터 설정, 스토리보드 작성과 일반 대화는 계속할 수 있습니다. 미디어 생성은 관리자가 보안 접근 설정을 완료한 뒤 별도로 활성화해야 합니다.'
+      : rawError;
+    const reply = '요청을 처리하지 못했어요.\\n' + friendlyError + '\\n\\n아래의 ‘다시 보내기’를 누르면 같은 메시지를 다시 요청합니다.';
     chat.push({ role: 'assistant', text: reply, provider: 'error' });
   }
   finishAgentWork(chat.at(-1)?.provider === 'error' ? '오류 내용을 확인하고 재시도할 수 있습니다.' : 'AI 응답을 대화에 반영했습니다.');
@@ -804,6 +812,11 @@ app.addEventListener('click', async (event) => {
       }
       toast('메시지 내용을 복사했어요.');
     } catch (error) { toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.', 'error'); }
+    return;
+  }
+  if (event.target.closest('[data-retry-last]')) {
+    const lastUserMessage = [...chat].reverse().find((item) => item.role === 'user');
+    if (lastUserMessage) sendChat(lastUserMessage.text || '', []);
     return;
   }
   if (event.target.closest('[data-action="attach-chat-file"]')) { document.querySelector('#chat-attachment-input')?.click(); return; }
