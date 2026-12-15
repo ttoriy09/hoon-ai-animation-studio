@@ -44,21 +44,26 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_created
   ON chat_messages(thread_id, created_at);
 
+-- File metadata can be recorded even while R2 is unavailable.
+-- This table does not store file bytes. R2-backed objects require an object key.
 CREATE TABLE IF NOT EXISTS attachments (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   thread_id TEXT REFERENCES chat_threads(id) ON DELETE CASCADE,
   message_id TEXT REFERENCES chat_messages(id) ON DELETE CASCADE,
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
-  r2_object_key TEXT NOT NULL UNIQUE,
+  storage_backend TEXT NOT NULL DEFAULT 'r2'
+    CHECK (storage_backend IN ('r2','external','local')),
+  r2_object_key TEXT UNIQUE,
   original_name TEXT NOT NULL,
   mime_type TEXT NOT NULL,
   size_bytes INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 230000000),
   checksum_sha256 TEXT,
   upload_status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (upload_status IN ('pending','uploaded','deleting','failed')),
+    CHECK (upload_status IN ('pending','uploaded','deleting','failed','local_only')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  uploaded_at TEXT
+  uploaded_at TEXT,
+  CHECK (storage_backend != 'r2' OR r2_object_key IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS idx_attachments_user
   ON attachments(user_id);
