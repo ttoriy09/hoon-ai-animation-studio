@@ -224,6 +224,10 @@ function sanitizeProject(project) {
       name: pick(character?.name, 80),
       personality: pick(character?.personality, 250),
       appearance: pick(character?.appearance, 300)
-    })) : []
+    })) : [],
+    agentMemory: {
+      preferences: Array.isArray(project.agentMemory?.preferences) ? project.agentMemory.preferences.slice(-20).map((item) => pick(item, 280)) : [],
+      updatedAt: pick(project.agentMemory?.updatedAt, 40)
+    }
   };
 }
