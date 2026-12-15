@@ -29,6 +29,7 @@ let activeVideoJob = null;
 let lastGeneratedImage = null;
 let pendingChatAttachments = [];
 let saveTimer;
+let introScrollBound = false;
 
 const statusLabel = { queued: '대기 중', ready: '실행 준비', running: '처리 중', review: '검토 필요', done: '완료', failed: '실패', blocked: '연결 필요', cancelled: '취소됨' };
 const navItems = [
@@ -135,21 +136,54 @@ function renderIntro() {
   return `
     <main class="intro-page">
       <div class="intro-nav"><a class="intro-brand" href="#" data-action="enter-studio"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>AI ANIMATION STUDIO</small></span></a><span class="intro-nav-tag">AGENT-POWERED CREATIVE WORKSPACE</span><button class="button button-glass" data-page="account">로그인 · 회원가입</button></div>
-      <section class="intro-hero"><div class="intro-copy"><span class="intro-overline"><i></i> YOUR AI FILM CREW IS READY</span><h1>이제, 시네마틱 영상과<br>단편 영화는<br><em>AI 에이전트에게 맡기세요.</em></h1><p>창작의 부담에서 벗어나세요.<br>아이디어를 들려주면 에이전트와 함께 기획하고, 장면을 구성하고, 제작 과정을 관리할 수 있습니다.</p><div class="intro-actions"><button class="button button-primary intro-start" data-action="enter-studio">나만의 스튜디오 시작하기 <span>→</span></button><span class="intro-caption">IDEA IN. STORY OUT. YOUR VISION.</span></div></div>
+      <section class="intro-hero" data-reveal><div class="intro-copy"><span class="intro-overline"><i></i> YOUR AI FILM CREW IS READY</span><h1>이제, 시네마틱 영상과<br>단편 영화는<br><em>AI 에이전트에게 맡기세요.</em></h1><p>창작의 부담에서 벗어나세요.<br>아이디어를 들려주면 에이전트와 함께 기획하고, 장면을 구성하고, 제작 과정을 관리할 수 있습니다.</p><div class="intro-actions"><button class="button button-primary intro-start" data-action="enter-studio">나만의 스튜디오 시작하기 <span>→</span></button><span class="intro-caption">IDEA IN. STORY OUT. YOUR VISION.</span></div></div>
       <div class="intro-art" aria-hidden="true"><div class="intro-glow"></div><div class="intro-film-ring film-ring-one"></div><div class="intro-film-ring film-ring-two"></div><div class="intro-film-core"><span>✦</span><b>HOON AI</b><small>CREATIVE DIRECTOR</small></div><div class="intro-float intro-float-a">✧ <b>STORY</b><small>아이디어를 이야기로</small></div><div class="intro-float intro-float-b">▣ <b>SCENES</b><small>장면과 스토리보드</small></div><div class="intro-float intro-float-c">▶ <b>MOTION</b><small>이미지와 영상 워크플로</small></div></div></section>
-      <section class="intro-benefits"><article><span>01</span><b>기획부터 한곳에서</b><small>프로젝트와 스토리를 체계적으로 정리</small></article><article><span>02</span><b>에이전트와 협업</b><small>대화로 다음 제작 단계를 구상</small></article><article><span>03</span><b>제작 흐름을 한눈에</b><small>장면, 미디어, 작업 상태를 통합 관리</small></article></section>
-      <section class="intro-faq"><div class="intro-faq-heading"><span class="eyebrow">HELP CENTER</span><h2>자주 묻는 질문</h2><p>HOON AI Animation Studio를 처음 이용할 때 궁금한 점을 확인하세요.</p></div><div class="intro-faq-list">
+      <section class="intro-benefits" data-reveal><article><span>01</span><b>기획부터 한곳에서</b><small>프로젝트와 스토리를 체계적으로 정리</small></article><article><span>02</span><b>에이전트와 협업</b><small>대화로 다음 제작 단계를 구상</small></article><article><span>03</span><b>제작 흐름을 한눈에</b><small>장면, 미디어, 작업 상태를 통합 관리</small></article></section>
+      <section class="intro-faq" data-reveal><div class="intro-faq-heading"><span class="eyebrow">HELP CENTER</span><h2>자주 묻는 질문</h2><p>HOON AI Animation Studio를 처음 이용할 때 궁금한 점을 확인하세요.</p></div><div class="intro-faq-list">
         <details><summary>HOON AI Animation Studio는 어떤 서비스인가요?</summary><p>아이디어를 프로젝트로 정리하고, AI 에이전트와 대본·스토리보드·캐릭터·미디어 제작 과정을 관리하는 창작 워크스페이스입니다.</p></details>
         <details><summary>프로젝트와 대화는 어디에 저장되나요?</summary><p>현재 프로젝트 데이터는 사용 중인 브라우저의 로컬 저장소에 보관됩니다. 채팅 목록도 이 기기의 브라우저에 저장되며, 다른 기기와 자동 동기화되지는 않습니다.</p></details>
         <details><summary>AI가 스토리보드를 자동으로 만들 수 있나요?</summary><p>프로젝트에 스토리나 키워드를 입력하면 AI가 장면과 캐릭터 구성을 분석해 스토리보드 초안을 만들도록 설계되어 있습니다. 생성된 초안은 직접 검토하고 수정할 수 있습니다.</p></details>
         <details><summary>이미지와 동영상도 실제로 생성되나요?</summary><p>가능합니다. 다만 이미지 모델 활성화와 영상 Provider 계정·서버 비밀 키 등 외부 연결이 완료되어야 합니다. 제공자 사용료가 발생할 수 있습니다.</p></details>
         <details><summary>체험 회원가입은 실제 계정인가요?</summary><p>현재 체험 프로필은 브라우저에 저장되는 로컬 데모입니다. 이메일·비밀번호 기반의 실제 계정이나 기기 간 로그인은 아직 제공하지 않습니다.</p></details>
       </div></section>
-      <section class="intro-process"><div><span class="eyebrow">SIMPLE CREATIVE FLOW</span><h2>아이디어에서 작품까지, 한 단계씩.</h2></div><div class="intro-process-grid"><article><b>1. 이야기 들려주기</b><small>자연어로 아이디어와 원하는 분위기를 설명하세요.</small></article><article><b>2. 에이전트와 구체화</b><small>시놉시스, 캐릭터, 장면 구성을 함께 다듬으세요.</small></article><article><b>3. 직접 검토하고 제작</b><small>결과를 확인하고 필요한 부분을 수정하며 진행하세요.</small></article></div><p class="intro-disclosure">AI 기능은 연결된 모델과 제공자 상태에 따라 달라집니다. 미디어 생성·클라우드 동기화 등 일부 기능은 별도 연결이 필요합니다.</p></section><footer class="intro-footer"><span>HOON AI ANIMATION STUDIO · <a href="./terms.html">이용약관</a> · <a href="./privacy.html">개인정보 처리방침</a></span><span>YOUR STORY DESERVES A STUDIO.</span></footer>
+      <section class="intro-process" data-reveal><div><span class="eyebrow">SIMPLE CREATIVE FLOW</span><h2>아이디어에서 작품까지, 한 단계씩.</h2></div><div class="intro-process-grid"><article><b>1. 이야기 들려주기</b><small>자연어로 아이디어와 원하는 분위기를 설명하세요.</small></article><article><b>2. 에이전트와 구체화</b><small>시놉시스, 캐릭터, 장면 구성을 함께 다듬으세요.</small></article><article><b>3. 직접 검토하고 제작</b><small>결과를 확인하고 필요한 부분을 수정하며 진행하세요.</small></article></div><p class="intro-disclosure">AI 기능은 연결된 모델과 제공자 상태에 따라 달라집니다. 미디어 생성·클라우드 동기화 등 일부 기능은 별도 연결이 필요합니다.</p></section><footer class="intro-footer" data-reveal><span>HOON AI ANIMATION STUDIO · <a href="./terms.html">이용약관</a> · <a href="./privacy.html">개인정보 처리방침</a></span><span>YOUR STORY DESERVES A STUDIO.</span></footer>
     </main>`;
 }
+function initIntroScrollEffects() {
+  const page = document.querySelector('.intro-page');
+  if (!page) return;
+  const targets = page.querySelectorAll('.intro-hero, .intro-benefits, .intro-faq, .intro-process, .intro-footer');
+  targets.forEach((element) => element.classList.add('intro-reveal'));
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    targets.forEach((element) => observer.observe(element));
+  } else {
+    targets.forEach((element) => element.classList.add('is-visible'));
+  }
+  const updateArtwork = () => {
+    const artwork = document.querySelector('.intro-page .intro-art');
+    if (!artwork) return;
+    const rect = artwork.getBoundingClientRect();
+    const progress = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / (window.innerHeight + rect.height)));
+    const shift = Math.round((0.5 - progress) * 42);
+    artwork.style.setProperty('--intro-parallax', shift + 'px');
+  };
+  if (!introScrollBound) {
+    window.addEventListener('scroll', updateArtwork, { passive: true });
+    window.addEventListener('resize', updateArtwork, { passive: true });
+    introScrollBound = true;
+  }
+  updateArtwork();
+}
 function render() {
-  if (currentPage === 'intro') { app.innerHTML = renderIntro(); return; }
+  if (currentPage === 'intro') { app.innerHTML = renderIntro(); initIntroScrollEffects(); return; }
   const project = activeProject();
   const navButton = ([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`;
   const nav = `<div class="nav-group-label">WORKSPACE</div>${navItems.slice(0,2).map(navButton).join('')}<div class="nav-group-label tools-label">PRODUCTION TOOLS</div>${navItems.slice(2).map(navButton).join('')}`;
