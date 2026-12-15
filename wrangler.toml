@@ -19,6 +19,11 @@ class_name = "AgentSession"
 tag = "v1"
 new_sqlite_classes = ["AgentSession"]
 
+[[d1_databases]]
+binding = "DB"
+database_name = "hoon-ai-animation-studio-db"
+database_id = "7bd61830-28e4-4fe2-b906-f491b52fd3dc"
+
 [vars]
 WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
 IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
