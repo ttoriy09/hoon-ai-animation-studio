@@ -67,11 +67,19 @@ function extractModelText(value, depth = 0) {
 async function callWorkersAI(env, messages, responseFormat) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
   const model = workersModelId(env);
-  const response = await env.AI.run(model, {
-    messages,
-    max_tokens: 2800,
-    ...(responseFormat?.type === "json_object" ? { response_format: { type: "json_object" } } : {})
-  });
+  let response;
+  try {
+    response = await env.AI.run(model, {
+      messages,
+      max_tokens: 3800,
+      ...(responseFormat?.type === "json_object" ? { response_format: { type: "json_object" } } : {})
+    });
+  } catch (error) {
+    // Some Workers AI models/providers do not implement JSON mode. Retry once
+    // without the optional response_format; the storyboard prompt still requests JSON.
+    if (responseFormat?.type !== "json_object") throw error;
+    response = await env.AI.run(model, { messages, max_tokens: 3800 });
+  }
   const answer = extractModelText(response);
   if (!answer) {
     const shape = response && typeof response === "object" ? Object.keys(response).slice(0, 12).join(",") : typeof response;
