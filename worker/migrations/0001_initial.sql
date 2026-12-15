@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS attachments (
   r2_object_key TEXT NOT NULL UNIQUE,
   original_name TEXT NOT NULL,
   mime_type TEXT NOT NULL,
-  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 241172480),
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 230000000),
   checksum_sha256 TEXT,
   upload_status TEXT NOT NULL DEFAULT 'pending'
     CHECK (upload_status IN ('pending','uploaded','deleting','failed')),
