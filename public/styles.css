@@ -1244,3 +1244,59 @@ html:has(.agent-fullscreen),body:has(.agent-fullscreen),body:has(.agent-fullscre
   }
   .chat-input-row,.chat-input-row textarea,.chat-input-row button{touch-action:auto!important}
 }
+
+
+/* Chat typography refinement: larger, calmer Korean line wrapping */
+.agent-chat-messages .mm-message{
+  align-items:flex-start!important;
+}
+.agent-chat-messages .mm-message-body{
+  max-width:min(88%,760px)!important;
+  padding:13px 16px!important;
+  border:1px solid #e7eaf1!important;
+  border-radius:18px 18px 18px 6px!important;
+  background:#f6f7fb!important;
+}
+.agent-chat-messages .mm-message.user .mm-message-body{
+  border-radius:18px 18px 6px 18px!important;
+  background:#f0effb!important;
+  border-color:#e2def5!important;
+}
+.agent-chat-messages .mm-message-body small{
+  margin-bottom:7px!important;
+  font-size:11px!important;
+  letter-spacing:.02em!important;
+}
+.agent-chat-messages .mm-message-body p{
+  max-width:68ch;
+  margin:0!important;
+  color:#293449!important;
+  font-size:16px!important;
+  font-weight:400!important;
+  line-height:1.72!important;
+  letter-spacing:-.01em!important;
+  text-align:left!important;
+  word-break:keep-all!important;
+  overflow-wrap:anywhere!important;
+  white-space:pre-wrap!important;
+}
+.agent-chat-messages .mm-message.user .mm-message-body p{
+  color:#303047!important;
+}
+.chat-empty-state{
+  padding:24px 16px!important;
+  color:#8a93a6!important;
+  font-size:14px!important;
+  line-height:1.6!important;
+  text-align:center!important;
+}
+@media(max-width:760px){
+  .agent-chat-messages .mm-message-body{
+    max-width:88%!important;
+    padding:12px 14px!important;
+  }
+  .agent-chat-messages .mm-message-body p{
+    font-size:15px!important;
+    line-height:1.7!important;
+  }
+}
