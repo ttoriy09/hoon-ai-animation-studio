@@ -1447,3 +1447,44 @@ html:has(.agent-fullscreen),body:has(.agent-fullscreen),body:has(.agent-fullscre
   .intro-reveal{opacity:1!important;transform:none!important;transition:none!important}
   .intro-film-core,.intro-film-ring,.intro-float-a,.intro-float-b,.intro-float-c{animation:none!important}
 }
+
+
+/* v19 — storyboard orchestration, copy controls and cinematic motion */
+.agent-chat-messages .mm-message-body{position:relative;overflow:hidden}
+.agent-chat-messages .mm-message-body:before{
+  content:"";position:absolute;inset:-2px;z-index:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(112deg,transparent 8%,rgba(163,145,255,.10) 28%,rgba(118,211,224,.15) 48%,rgba(193,158,242,.12) 68%,transparent 90%);
+  background-size:240% 100%;animation:chat-light-sweep 8s ease-in-out infinite;
+}
+.agent-chat-messages .mm-message.user .mm-message-body:before{
+  background:linear-gradient(112deg,transparent 5%,rgba(154,137,236,.13) 30%,rgba(109,203,214,.18) 54%,rgba(183,157,237,.13) 76%,transparent 96%);
+  background-size:230% 100%;animation:chat-light-sweep 7s ease-in-out infinite reverse;
+}
+.agent-chat-messages .mm-message-body>*{position:relative;z-index:1}
+.mm-message-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}
+.mm-message-head small{margin:0!important}
+.chat-copy-button{
+  min-width:44px;min-height:30px;padding:4px 9px;border:1px solid rgba(205,210,229,.85);
+  border-radius:9px;background:rgba(255,255,255,.78);color:#737d94;font-size:10px;font-weight:700;
+  opacity:.78;transition:background .2s,border-color .2s,color .2s,opacity .2s;
+}
+.chat-copy-button:hover,.chat-copy-button:focus-visible{opacity:1;background:#fff;border-color:#bdb1ec;color:#6758a8;outline:none}
+.agent-chat-messages .mm-message.user .chat-copy-button{background:rgba(255,255,255,.72)}
+.canvas-scene-cast{display:block;margin-top:5px;color:#7769ac!important;font-weight:700}
+@keyframes chat-light-sweep{0%,100%{background-position:100% 50%;opacity:.45}50%{background-position:0% 50%;opacity:1}}
+.intro-art{perspective:1100px;transform:translate3d(0,var(--intro-parallax,0px),0) rotateX(var(--intro-tilt,0deg)) scale(var(--intro-scale,1));transform-origin:50% 45%;transition:transform .12s linear;will-change:transform}
+.intro-art:after{
+  content:"";position:absolute;inset:8% 6%;z-index:-1;pointer-events:none;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(157,137,232,.18),rgba(110,201,207,.09) 42%,transparent 72%);
+  filter:blur(24px);transform:translate3d(0,calc(var(--intro-parallax,0px)*-.22),0) scale(calc(1 + var(--intro-progress,0)*.12));
+}
+.intro-film-core{transform:translate3d(0,calc(var(--intro-parallax,0px)*-.34),0) rotateY(calc(var(--intro-tilt,0deg)*-.7));}
+.intro-film-ring{transform:translate3d(0,calc(var(--intro-parallax,0px)*.20),0);transform-origin:center}
+.intro-float-a{transform:translate3d(0,calc(var(--intro-parallax,0px)*.42),0)}
+.intro-float-b{transform:translate3d(0,calc(var(--intro-parallax,0px)*-.28),0)}
+.intro-float-c{transform:translate3d(0,calc(var(--intro-parallax,0px)*.32),0)}
+.intro-benefits,.intro-process,.intro-faq{transform-style:preserve-3d}
+@media(prefers-reduced-motion:reduce){
+  .agent-chat-messages .mm-message-body:before{animation:none!important}
+  .intro-art,.intro-film-core,.intro-film-ring,.intro-float-a,.intro-float-b,.intro-float-c{transform:none!important;transition:none!important}
+}
