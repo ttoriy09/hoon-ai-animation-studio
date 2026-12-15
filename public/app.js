@@ -172,8 +172,11 @@ function initIntroScrollEffects() {
     if (!artwork) return;
     const rect = artwork.getBoundingClientRect();
     const progress = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / (window.innerHeight + rect.height)));
-    const shift = Math.round((0.5 - progress) * 42);
+    const shift = Math.round((0.5 - progress) * 84);
     artwork.style.setProperty('--intro-parallax', shift + 'px');
+    artwork.style.setProperty('--intro-progress', String(progress));
+    artwork.style.setProperty('--intro-scale', String(1 + progress * 0.055));
+    artwork.style.setProperty('--intro-tilt', ((0.5 - progress) * 3.2).toFixed(2) + 'deg');
   };
   if (!introScrollBound) {
     window.addEventListener('scroll', updateArtwork, { passive: true });
@@ -260,7 +263,7 @@ function renderAgent(project) {
   const characters = project?.characters || [];
   const storyboardCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">STORYBOARD</span><h3>스토리보드</h3><p>AI가 분석한 장면 구성을 확인하고 수정할 수 있습니다.</p></div><button class="button button-quiet button-small" data-page="story">전체 편집 ↗</button></div>
     <form id="storyboard-form" class="storyboard-idea-form"><label for="storyboard-idea">스토리 또는 핵심 키워드</label><textarea id="storyboard-idea" name="idea" rows="3" maxlength="5000" placeholder="예: 어느 날 평범한 초등학생이 오래된 시계탑에서 미래의 편지를 발견한다. 모험, 우정, 미스터리…">${escapeHtml(project?.storyIdea || project?.description || '')}</textarea><button class="button button-primary" type="submit" ${project ? '' : 'disabled'}>✦ AI로 스토리 분석 및 스토리보드 생성</button></form>
-    <div class="canvas-list">${scenes.length ? scenes.map((scene,index)=>`<article class="canvas-list-card"><span class="canvas-index">${String(index+1).padStart(2,'0')}</span><div><b>${escapeHtml(scene.title || '이름 없는 장면')}</b><p>${escapeHtml(scene.description || scene.location || '장면 설명을 추가해 주세요.')}</p><small>${escapeHtml(scene.location || '장소 미정')} · ${escapeHtml(scene.mood || '분위기 미정')}</small></div>${scene.generatedImage ? '<span class="canvas-image-mark">IMAGE</span>' : ''}</article>`).join('') : '<div class="canvas-empty">아직 스토리보드가 비어 있습니다. 위에 이야기나 키워드를 입력하고 AI 분석을 실행해 보세요.</div>'}</div></div>`;
+    <div class="canvas-list">${scenes.length ? scenes.map((scene,index)=>`<article class="canvas-list-card"><span class="canvas-index">${String(index+1).padStart(2,'0')}</span><div><b>${escapeHtml(scene.title || '이름 없는 장면')}</b><p>${escapeHtml(scene.description || scene.location || '장면 설명을 추가해 주세요.')}</p><small>${escapeHtml(scene.location || '장소 미정')} · ${escapeHtml(scene.mood || '분위기 미정')}</small>${scene.charactersInScene?.length ? '<small class="canvas-scene-cast">등장: ' + escapeHtml(scene.charactersInScene.join(', ')) + '</small>' : ''}</div>${scene.generatedImage ? '<span class="canvas-image-mark">IMAGE</span>' : ''}</article>`).join('') : '<div class="canvas-empty">아직 스토리보드가 비어 있습니다. 위에 이야기나 키워드를 입력하고 AI 분석을 실행해 보세요.</div>'}</div></div>`;
   const sceneCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">SCENES</span><h3>씬 목록</h3><p>프로젝트의 장면 단위 제작 정보입니다.</p></div><button class="button button-quiet button-small" data-action="add-scene" ${project ? '' : 'disabled'}>＋ 씬 추가</button></div><div class="canvas-list">${scenes.length ? scenes.map((scene,index)=>`<article class="canvas-list-card"><span class="canvas-index">${String(index+1).padStart(2,'0')}</span><div><b>${escapeHtml(scene.title || '새 씬')}</b><p>${escapeHtml(scene.description || '장면 설명 없음')}</p><small>${escapeHtml(scene.camera || '카메라 연출 미설정')}</small></div></article>`).join('') : '<div class="canvas-empty">아직 등록된 씬이 없습니다.</div>'}</div></div>`;
   const characterCanvas = `<div class="canvas-content"><div class="canvas-section-head"><div><span class="eyebrow">CHARACTERS</span><h3>캐릭터 보드</h3><p>이 프로젝트에서 직접 지정한 등장인물입니다.</p></div><button class="button button-quiet button-small" data-action="add-character" ${project ? '' : 'disabled'}>＋ 캐릭터 추가</button></div><div class="canvas-list">${characters.length ? characters.map(character=>`<article class="canvas-list-card character-canvas-card"><span class="canvas-character-avatar">${escapeHtml((character.name || '?').slice(0,1))}</span><div><b>${escapeHtml(character.name || '이름 미정')}</b><p>${escapeHtml(character.personality || '성격 미설정')}</p><small>${escapeHtml(character.appearance || '외형 미설정')}</small></div></article>`).join('') : '<div class="canvas-empty">기본 캐릭터는 제공하지 않습니다. 스토리에서 캐릭터를 생성하거나 직접 추가하세요.</div>'}</div></div>`;
   const canvasContent = canvasTab === 'scenes' ? sceneCanvas : canvasTab === 'characters' ? characterCanvas : storyboardCanvas;
@@ -631,6 +634,20 @@ async function buildStoryboardFromIdea(form, fromChat = false, sourceContext = '
 }
 
 app.addEventListener('click', async (event) => {
+  const copyButton = event.target.closest('[data-copy-message]');
+  if (copyButton) {
+    const index = Number(copyButton.dataset.copyMessage);
+    const content = chat[index]?.text || '';
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(content);
+      else {
+        const field = document.createElement('textarea'); field.value = content; field.style.position = 'fixed'; field.style.opacity = '0'; document.body.appendChild(field); field.select();
+        const copied = document.execCommand('copy'); field.remove(); if (!copied) throw new Error('복사 권한이 없습니다.');
+      }
+      toast('메시지 내용을 복사했어요.');
+    } catch (error) { toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.', 'error'); }
+    return;
+  }
   if (event.target.closest('[data-action="attach-chat-file"]')) { document.querySelector('#chat-attachment-input')?.click(); return; }
   if (event.target.closest('[data-chat-history-toggle]')) { showChatHistory = !showChatHistory; showChatCanvas = false; render(); return; }
   if (event.target.closest('[data-chat-canvas-toggle]')) { showChatCanvas = !showChatCanvas; showChatHistory = false; render(); return; }
