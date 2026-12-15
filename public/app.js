@@ -174,6 +174,8 @@ function initIntroScrollEffects() {
     const progress = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / (window.innerHeight + rect.height)));
     const shift = Math.round((0.5 - progress) * 84);
     artwork.style.setProperty('--intro-parallax', shift + 'px');
+    artwork.style.setProperty('--intro-parallax-near', Math.round(shift * 0.42) + 'px');
+    artwork.style.setProperty('--intro-parallax-far', Math.round(shift * -0.34) + 'px');
     artwork.style.setProperty('--intro-progress', String(progress));
     artwork.style.setProperty('--intro-scale', String(1 + progress * 0.055));
     artwork.style.setProperty('--intro-tilt', ((0.5 - progress) * 3.2).toFixed(2) + 'deg');
