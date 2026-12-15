@@ -574,7 +574,7 @@ async function sendChat(message, attachments = []) {
   scrollChat();
 }
 
-async function buildStoryboardFromIdea(form, fromChat = false) {
+async function buildStoryboardFromIdea(form, fromChat = false, sourceContext = '') {
   const project = activeProject();
   if (!project) { finishAgentWork('먼저 프로젝트를 선택해 주세요.'); return toast('먼저 프로젝트를 만들어 주세요.', 'error'); }
   const idea = String(typeof form === 'string' ? form : new FormData(form).get('idea') || '').trim();
@@ -583,11 +583,12 @@ async function buildStoryboardFromIdea(form, fromChat = false) {
   updateAgentWork('스토리 분석', fromChat ? 30 : 18, '원안과 프로젝트 설정을 정리합니다.');
   const button = typeof form === 'string' ? null : form.querySelector('button[type="submit"]');
   if (button) { button.disabled = true; button.textContent = 'AI가 스토리를 분석하고 있어요…'; }
-  project.storyIdea = idea; await persist(project);
+  if (!fromChat || !sourceContext) { project.storyIdea = idea; await persist(project); }
   if (!fromChat) { chat.push({ role: 'user', text: '스토리보드 생성 요청: ' + idea }); chat.push({ role: 'assistant', text: '스토리와 키워드를 분석하고 씬을 구성하고 있어요…', provider: 'pending' }); }
   saveChatThreads();
   try {
-    const prompt = '애니메이션 시나리오 작가이자 스토리보드 디렉터로서 사용자의 원안을 존중해 제작 가능한 구성을 만드세요. JSON 객체만 출력하고 코드펜스나 설명은 쓰지 마세요. 스키마: {"synopsis":"시놉시스","characters":[{"name":"이름","age":"연령","personality":"성격","appearance":"외형"}],"scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"행동과 사건 2~3문장","dialogue":"대사","camera":"카메라 연출","imagePrompt":"영문 이미지 프롬프트"}]}. characters 1~5명, scenes 4~6개. 시작-전개-위기-결말 흐름. 사용자 원안: ' + idea;
+    const brief = sourceContext || idea;
+    const prompt = '당신은 애니메이션 시나리오 작가이자 스토리보드 디렉터입니다. 제공된 시나리오와 대화 맥락을 실제 제작 가능한 스토리보드 데이터로 변환하세요. 원안의 사건 순서와 결말을 임의로 바꾸지 마세요. 기존 캐릭터가 있으면 이름·외형·성격·관계를 그대로 유지하고, 장면마다 등장하는 캐릭터 이름을 charactersInScene 배열에 넣으세요. 시나리오에 새로 등장하는 인물이 있으면 캐릭터 목록에 추가하세요. 캐릭터를 누락하거나 기존 캐릭터를 임의로 교체하지 마세요. JSON 객체만 출력하고 코드펜스나 설명은 쓰지 마세요. 스키마: {"synopsis":"시놉시스","characters":[{"name":"이름","age":"연령","personality":"성격","appearance":"외형","notes":"관계·특징"}],"scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"행동과 사건 2~3문장","dialogue":"대사","camera":"카메라 연출","imagePrompt":"영문 이미지 프롬프트","charactersInScene":["등장인물 이름"]}]}. 장면은 원안 분량에 맞게 4~8개로 구성하고 시작-전개-위기-결말의 흐름을 유지하세요. 사용자 시나리오와 프로젝트 참고 정보: ' + brief;
     updateAgentWork('AI 장면 구성 생성', 46, '시놉시스·캐릭터·씬 구성을 생성 모델에 요청했습니다.');
     const response = await fetch('/api/agent/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId: 'storyboard-' + project.id, message: prompt, responseFormat: { type: 'json_object' }, reset: true, project: { title: project.title, description: project.description, storyIdea: idea, synopsis: project.synopsis || '', genre: project.genre, style: project.style, scenes: project.scenes || [], characters: project.characters || [] } }) });
     updateAgentWork('스토리보드 데이터 검증', 78, 'AI 응답에서 장면과 캐릭터 구조를 확인합니다.');
@@ -601,8 +602,24 @@ async function buildStoryboardFromIdea(form, fromChat = false) {
     const data = JSON.parse(raw.slice(start, end));
     if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('스토리보드 장면 데이터가 비어 있습니다. 다시 생성해 주세요.');
     project.synopsis = String(data.synopsis || '').slice(0, 3000);
-    project.characters = (Array.isArray(data.characters) ? data.characters : []).slice(0, 12).map((character) => ({ id: id(), name: String(character.name || '이름 미정').slice(0,80), age: String(character.age || ''), personality: String(character.personality || ''), appearance: String(character.appearance || ''), voice: '', notes: '' }));
-    project.scenes = data.scenes.slice(0, 20).map((scene,index) => ({ id: id(), title: String(scene.title || '장면 ' + (index+1)).slice(0,120), location: String(scene.location || ''), mood: String(scene.mood || ''), description: String(scene.description || ''), dialogue: String(scene.dialogue || ''), camera: String(scene.camera || ''), imagePrompt: String(scene.imagePrompt || ''), status: 'planning' }));
+    const existingCharacters = Array.isArray(project.characters) ? project.characters : [];
+    const generatedCharacters = Array.isArray(data.characters) ? data.characters.slice(0, 12) : [];
+    const normalizedName = (value) => String(value || '').trim().toLocaleLowerCase('ko-KR').replace(/\s+/g, '');
+    const mergedCharacters = [...existingCharacters];
+    for (const character of generatedCharacters) {
+      const name = String(character.name || '이름 미정').slice(0, 80);
+      const existing = mergedCharacters.find((item) => normalizedName(item.name) === normalizedName(name));
+      if (existing) {
+        existing.age = String(character.age || existing.age || '');
+        existing.personality = String(character.personality || existing.personality || '');
+        existing.appearance = String(character.appearance || existing.appearance || '');
+        existing.notes = String(character.notes || existing.notes || '');
+      } else {
+        mergedCharacters.push({ id: id(), name, age: String(character.age || ''), personality: String(character.personality || ''), appearance: String(character.appearance || ''), voice: '', notes: String(character.notes || '') });
+      }
+    }
+    project.characters = mergedCharacters.slice(0, 20);
+    project.scenes = data.scenes.slice(0, 20).map((scene,index) => ({ id: id(), title: String(scene.title || '장면 ' + (index+1)).slice(0,120), location: String(scene.location || ''), mood: String(scene.mood || ''), description: String(scene.description || ''), dialogue: String(scene.dialogue || ''), camera: String(scene.camera || ''), imagePrompt: String(scene.imagePrompt || ''), charactersInScene: Array.isArray(scene.charactersInScene) ? scene.charactersInScene.map((name) => String(name).slice(0,80)).filter(Boolean) : [], status: 'planning' }));
     updateAgentWork('프로젝트에 결과 저장', 92, '검증한 씬과 캐릭터를 프로젝트에 반영합니다.');
     await persist(project);
     chat.pop();
