@@ -214,16 +214,41 @@ function sanitizeProject(project) {
     style: pick(project.style, 200),
     storyIdea: pick(project.storyIdea, 5000),
     synopsis: pick(project.synopsis, 3000),
-    scenes: Array.isArray(project.scenes) ? project.scenes.slice(0, 30).map((scene) => ({
+    runtime: Math.max(1, Math.min(240, Number(project.runtime) || 60)),
+    ratio: pick(project.ratio || "16:9", 20),
+    sequences: Array.isArray(project.sequences) ? project.sequences.slice(0, 8).map((sequence, index) => ({
+      number: Number(sequence?.number) || index + 1,
+      act: Number(sequence?.act) || (index < 2 ? 1 : index < 6 ? 2 : 3),
+      title: pick(sequence?.title, 120),
+      purpose: pick(sequence?.purpose, 500),
+      conflict: pick(sequence?.conflict, 500),
+      turningPoint: pick(sequence?.turningPoint, 500),
+      estimatedMinutes: Math.max(0, Math.min(120, Number(sequence?.estimatedMinutes) || 0))
+    })) : [],
+    production: {
+      status: pick(project.production?.status, 60),
+      approvalRequiredForMedia: project.production?.approvalRequiredForMedia !== false,
+      stages: Array.isArray(project.production?.stages) ? project.production.stages.slice(0, 12).map((item) => pick(item, 80)) : []
+    },
+    scenes: Array.isArray(project.scenes) ? project.scenes.slice(0, 16).map((scene) => ({
+      sequenceNumber: Number(scene?.sequenceNumber) || 0,
       title: pick(scene?.title, 120),
       description: pick(scene?.description, 600),
       dialogue: pick(scene?.dialogue, 600),
-      location: pick(scene?.location, 120)
+      location: pick(scene?.location, 120),
+      mood: pick(scene?.mood, 120),
+      camera: pick(scene?.camera, 300),
+      imagePrompt: pick(scene?.imagePrompt, 1000),
+      videoPrompt: pick(scene?.videoPrompt, 1000),
+      charactersInScene: Array.isArray(scene?.charactersInScene) ? scene.charactersInScene.slice(0, 12).map((item) => pick(item, 80)) : []
     })) : [],
     characters: Array.isArray(project.characters) ? project.characters.slice(0, 20).map((character) => ({
       name: pick(character?.name, 80),
+      age: pick(character?.age, 60),
       personality: pick(character?.personality, 250),
-      appearance: pick(character?.appearance, 300)
+      appearance: pick(character?.appearance, 500),
+      notes: pick(character?.notes, 300),
+      characterSeedPrompt: pick(character?.characterSeedPrompt, 1000)
     })) : [],
     agentMemory: {
       preferences: Array.isArray(project.agentMemory?.preferences) ? project.agentMemory.preferences.slice(-20).map((item) => pick(item, 280)) : [],
