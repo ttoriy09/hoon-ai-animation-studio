@@ -620,7 +620,8 @@ async function runAutonomousAnimation(idea, existingProject, threadId) {
   project.synopsis = String(plan.synopsis || '').slice(0, 5000);
   project.runtime = runtime;
   project.ratio = '16:9';
-  project.sequences = Array.isArray(plan.sequences) ? plan.sequences.slice(0, 8).map((sequence, index) => ({ number: Number(sequence.number) || index + 1, act: Number(sequence.act) || (index < 2 ? 1 : index < 6 ? 2 : 3), title: String(sequence.title || 'Sequence ' + (index + 1)).slice(0, 120), purpose: String(sequence.purpose || '').slice(0, 500), conflict: String(sequence.conflict || '').slice(0, 500), turningPoint: String(sequence.turningPoint || '').slice(0, 500), estimatedMinutes: Math.max(1, Number(sequence.estimatedMinutes) || Math.round(runtime / sequenceCount)) })) : [];
+  const sequenceData = Array.isArray(plan.sequences) ? plan.sequences.slice(0, 8) : [];
+  project.sequences = Array.from({ length: sequenceCount }, (_, index) => { const sequence = sequenceData[index] || {}; const anchorScene = plan.scenes[index] || {}; return { number: Number(sequence.number) || index + 1, act: Number(sequence.act) || (index < 2 ? 1 : index < 6 ? 2 : 3), title: String(sequence.title || anchorScene.title || '시퀀스 ' + (index + 1)).slice(0, 120), purpose: String(sequence.purpose || anchorScene.description || '').slice(0, 500), conflict: String(sequence.conflict || '').slice(0, 500), turningPoint: String(sequence.turningPoint || '').slice(0, 500), estimatedMinutes: Math.max(0.25, Number(sequence.estimatedMinutes) || Math.round(runtime / sequenceCount * 10) / 10) }; });
   const cast = [...(project.characters || [])];
   for (const item of (Array.isArray(plan.characters) ? plan.characters : []).slice(0, 12)) {
     const name = String(item.name || '이름 미정').slice(0, 80);
