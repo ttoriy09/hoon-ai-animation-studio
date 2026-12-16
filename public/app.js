@@ -711,16 +711,6 @@ async function sendChat(message, attachments = []) {
       finishAgentWork(result.canVideo ? '시나리오·이미지·영상 작업을 생성 대기열에 전달했습니다.' : '시나리오와 스토리보드를 저장했습니다. 미디어 모델 연결 후 이미지와 영상을 생성할 수 있습니다.', result.canVideo ? '영상 생성 접수 완료' : '스토리보드 준비 완료');
       saveChatThreads(); canvasTab = 'storyboard'; currentPage = 'agent'; render(); summarizeActiveThread(); return;
     }
-    const storyboardIntent = /(?:스토리보드|콘티).*(?:생성|만들|작성|반영|적용|업데이트|갱신)|(?:시나리오|대본|원안).*(?:스토리보드|콘티).*(?:반영|적용|만들|작성|구성)|(?:반영|적용|옮겨|변환).*(?:스토리보드|콘티)|(?:씬|장면).*(?:구성|생성|스토리보드로)/i.test(baseText);
-    if (storyboardIntent) {
-      if (!project) throw new Error('스토리보드를 반영할 프로젝트를 먼저 선택해 주세요.');
-      const recentContext = chat.slice(-12).map((item) => (item.role === 'user' ? '사용자: ' : '에이전트: ') + String(item.text || '').slice(0, 1800)).join('\\n');
-      const sceneContext = (project.scenes || []).map((scene, i) => '기존 장면 ' + (i + 1) + ': ' + [scene.title, scene.location, scene.description, scene.dialogue, scene.camera].filter(Boolean).join(' / ')).join('\\n');
-      const castContext = (project.characters || []).map((character) => [character.name, character.age, character.personality, character.appearance, character.notes].filter(Boolean).join(' | ')).join('\\n');
-      const storyboardBrief = ['사용자 요청: ' + baseText, '프로젝트 원안: ' + (project.storyIdea || project.description || ''), '현재 시놉시스: ' + (project.synopsis || ''), '기존 시나리오 및 장면: ' + sceneContext, '기존 캐릭터 설정(이름·외형·성격 유지): ' + castContext, '최근 대화 맥락: ' + recentContext].join('\\n\\n');
-      updateAgentWork('시나리오를 스토리보드로 변환', 24, '대화와 프로젝트의 시나리오·캐릭터 정보를 모아 장면별 구성으로 변환합니다.');
-      await buildStoryboardFromIdea(baseText, true, storyboardBrief); return;
-    }
     const batchMediaKind = /(?:장면별|모든 장면|전체 장면).{0,24}(?:이미지|그림).{0,16}(?:생성|만들)|(?:이미지|그림).{0,16}(?:장면별|모든 장면|전체 장면).{0,16}(?:생성|만들)/i.test(baseText) ? 'image' : /(?:장면별|모든 장면|전체 장면).{0,24}(?:영상|동영상).{0,16}(?:생성|만들)|(?:영상|동영상).{0,16}(?:장면별|모든 장면|전체 장면).{0,16}(?:생성|만들)/i.test(baseText) ? 'video' : '';
     if (batchMediaKind) {
       const project = activeProject();
@@ -731,6 +721,16 @@ async function sendChat(message, attachments = []) {
       chat.pop(); chat.push({ role: 'assistant', text: note + '\\n결과는 프로젝트의 Canvas와 작업 큐에서 확인할 수 있습니다.', provider: 'autonomous-agent' });
       finishAgentWork(note, batchMediaKind === 'image' ? '이미지 생성 완료' : '영상 생성 접수 완료');
       saveChatThreads(); render(); summarizeActiveThread(); return;
+    }
+    const storyboardIntent = /(?:스토리보드|콘티).*(?:생성|만들|작성|반영|적용|업데이트|갱신)|(?:시나리오|대본|원안).*(?:스토리보드|콘티).*(?:반영|적용|만들|작성|구성)|(?:반영|적용|옮겨|변환).*(?:스토리보드|콘티)|(?:씬|장면).*(?:구성|생성|스토리보드로)/i.test(baseText);
+    if (storyboardIntent) {
+      if (!project) throw new Error('스토리보드를 반영할 프로젝트를 먼저 선택해 주세요.');
+      const recentContext = chat.slice(-12).map((item) => (item.role === 'user' ? '사용자: ' : '에이전트: ') + String(item.text || '').slice(0, 1800)).join('\\n');
+      const sceneContext = (project.scenes || []).map((scene, i) => '기존 장면 ' + (i + 1) + ': ' + [scene.title, scene.location, scene.description, scene.dialogue, scene.camera].filter(Boolean).join(' / ')).join('\\n');
+      const castContext = (project.characters || []).map((character) => [character.name, character.age, character.personality, character.appearance, character.notes].filter(Boolean).join(' | ')).join('\\n');
+      const storyboardBrief = ['사용자 요청: ' + baseText, '프로젝트 원안: ' + (project.storyIdea || project.description || ''), '현재 시놉시스: ' + (project.synopsis || ''), '기존 시나리오 및 장면: ' + sceneContext, '기존 캐릭터 설정(이름·외형·성격 유지): ' + castContext, '최근 대화 맥락: ' + recentContext].join('\\n\\n');
+      updateAgentWork('시나리오를 스토리보드로 변환', 24, '대화와 프로젝트의 시나리오·캐릭터 정보를 모아 장면별 구성으로 변환합니다.');
+      await buildStoryboardFromIdea(baseText, true, storyboardBrief); return;
     }
     const mediaIntent = /(?:이미지|그림|포스터|일러스트).{0,24}(?:생성해 ?줘|만들어 ?줘|그려 ?줘)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상).{0,24}(?:생성해 ?줘|만들어 ?줘|변환해 ?줘)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로 만들어)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
