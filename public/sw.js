@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoon-ai-animation-studio-shell-v18';
+const CACHE_NAME = 'hoon-ai-animation-studio-shell-v19';
 const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg', './terms.html', './privacy.html'];
 
 self.addEventListener('install', (event) => {
