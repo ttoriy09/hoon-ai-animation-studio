@@ -1636,3 +1636,58 @@ html:has(.agent-fullscreen),body:has(.agent-fullscreen),body:has(.agent-fullscre
 @media(max-width:900px){.intro-hero{grid-template-columns:1fr;gap:18px;padding-top:70px!important}.intro-copy{max-width:780px}.intro-art{height:390px;max-width:560px}.intro-float{min-width:155px;padding:12px!important}.intro-film-core{width:190px;height:190px}}
 @media(max-width:600px){.intro-page{padding:0 14px!important}.intro-nav{padding:12px 13px!important;border-radius:0 0 15px 15px!important}.intro-nav-tag{display:none}.intro-hero{min-height:0;padding:65px 5px 45px!important}.intro-copy h1{font-size:clamp(37px,10vw,52px)!important}.intro-copy>p{font-size:13px!important}.intro-proof-row{margin-top:28px}.intro-art{height:310px;margin-top:0}.intro-film-core{width:150px;height:150px}.intro-film-core>span{font-size:30px}.intro-film-core>b{font-size:20px}.intro-float{min-width:132px;padding:9px 11px!important;border-radius:12px!important}.intro-float small{font-size:7px}.intro-float b{font-size:10px}.intro-float span{font-size:7px}.intro-float-a{left:-2%;top:9%}.intro-float-b{right:-2%;top:44%}.intro-float-c{left:2%;bottom:4%}.intro-art-index{font-size:7px}.intro-benefits,.intro-faq,.intro-process{border-radius:18px!important;padding:22px 16px!important}.agent-chat-messages{scroll-padding-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.intro-reveal{opacity:1!important;transform:none!important;transition:none!important}.intro-art,.intro-film-core,.intro-film-ring,.intro-float{transform:none!important;transition:none!important}}
+
+
+/* Accessibility and scroll correction: intro page must use document scrolling */
+html:has(.intro-page),body:has(.intro-page),body:has(.intro-page) #app{
+  height:auto!important;min-height:100%!important;max-height:none!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+}
+.intro-page{
+  height:auto!important;min-height:100vh!important;min-height:100svh!important;
+  max-height:none!important;overflow:visible!important;overflow-x:clip!important;
+  overscroll-behavior-y:auto!important;
+}
+.intro-page .intro-nav{position:sticky!important;top:0;z-index:30}
+.intro-page .intro-hero,.intro-page .intro-benefits,.intro-page .intro-faq,
+.intro-page .intro-process,.intro-page .intro-footer{position:relative}
+.intro-page,.intro-page *{color-scheme:dark}
+.intro-page .intro-nav-tag,.intro-page .intro-caption,.intro-page .intro-proof-row,
+.intro-page .intro-disclosure,.intro-page .intro-footer,.intro-page .intro-footer small{
+  color:#d5def0!important;
+}
+.intro-page .intro-brand b,.intro-page .intro-benefits article b,
+.intro-page .intro-process h2,.intro-page .intro-faq-heading h2,
+.intro-page .intro-faq-list summary,.intro-page .intro-legal-links a b{
+  color:#fff!important;
+}
+.intro-page .intro-benefits article small,.intro-page .intro-process-grid article small,
+.intro-page .intro-faq-heading p,.intro-page .intro-faq-list details p,
+.intro-page .intro-footer p,.intro-page .intro-legal-links a small{
+  color:#d0d9eb!important;
+}
+.intro-page .intro-process-grid article{background:linear-gradient(145deg,#202d49,#1b3945)!important;border:1px solid rgba(164,182,220,.2)!important}
+.intro-page .intro-faq-list details{background:rgba(9,17,33,.58)!important;border-color:rgba(166,181,222,.2)!important}
+.intro-page .intro-legal-links a{color:#fff!important}
+.agent-fullscreen,.agent-fullscreen *{--chat-text-strong:#fff}
+.agent-fullscreen .mm-message-text,.agent-fullscreen .mm-message-text *,
+.agent-fullscreen .agent-work-stage b,.agent-fullscreen .agent-work-top b,
+.agent-fullscreen .agent-work-steps li,.agent-fullscreen .agent-work-stage small,
+.agent-fullscreen .agent-work-note,.agent-fullscreen .chat-thread-open b,
+.agent-fullscreen .chat-thread-open small,.agent-fullscreen .chat-drawer-note,
+.agent-fullscreen .canvas-list-card,.agent-fullscreen .canvas-list-card *,
+.agent-fullscreen .storyboard-idea-form,.agent-fullscreen .storyboard-idea-form *,
+.agent-fullscreen .canvas-empty,.agent-fullscreen .chat-appbar button,
+.agent-fullscreen .chat-appbar-brand b{
+  color:#fff!important;
+}
+.agent-fullscreen .agent-work-steps li:not(.is-active):not(.is-done){color:#d4deef!important}
+.agent-fullscreen .agent-work-stage small,.agent-fullscreen .agent-work-note,
+.agent-fullscreen .chat-thread-open small,.agent-fullscreen .chat-drawer-note{
+  color:#d0daed!important;
+}
+.agent-fullscreen .agent-chat-composer textarea::placeholder{color:#c0cbe0!important}
+.agent-fullscreen .chat-composer-disclaimer,.agent-fullscreen .chat-composer-attachment-row{color:#d0daed!important}
+.agent-fullscreen .mm-message-text a{color:#bdb2ff!important;text-decoration:underline}
+.agent-fullscreen .mm-message-text code{color:#fff!important;background:#101a2d!important}
+@media(max-width:760px){.intro-page{overflow:visible!important;overflow-x:clip!important}.intro-page .intro-hero{min-height:0}}
