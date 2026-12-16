@@ -770,6 +770,10 @@ async function sendChat(message, attachments = []) {
           synopsis: project.synopsis || '',
           genre: project.genre,
           style: project.style,
+          runtime: project.runtime || 60,
+          ratio: project.ratio || '16:9',
+          sequences: project.sequences || [],
+          production: project.production || {},
           scenes: project.scenes || [],
           characters: project.characters || [],
           agentMemory: project.agentMemory || {}
