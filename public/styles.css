@@ -1900,3 +1900,21 @@ button,a{-webkit-tap-highlight-color:transparent}
 .home-chat-composer textarea{color:#fff!important}
 .home-chat-composer textarea::placeholder{color:#aebbd3!important}
 @media(max-width:700px){.home-command-hero{overflow:hidden}.home-command-copy{max-width:100%}.home-command-orbit{display:none}.home-chat-composer textarea{min-height:92px}.feature-grid{grid-template-columns:1fr}.intro-showcase-visual{overflow:hidden}}
+
+/* Sequence cards for the feature-film master outline */
+.canvas-sequence-overview{margin:18px 0 22px;padding:16px;border:1px solid #dce3ef;border-radius:17px;background:linear-gradient(145deg,#fbfcff,#f2f5fb);color:#26344d}
+.canvas-sequence-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.canvas-sequence-heading b{font-size:13px;color:#26344d}
+.canvas-sequence-heading small{font-size:10px;color:#687790}
+.canvas-sequence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.canvas-sequence-card{min-width:0;padding:12px;border:1px solid #e0e6f0;border-radius:12px;background:#fff}
+.canvas-sequence-card>span{display:block;color:#6555a8;font-size:9px;font-weight:800;letter-spacing:.08em}
+.canvas-sequence-card>b{display:block;margin:7px 0 5px;color:#27344c;font-size:12px}
+.canvas-sequence-card>p{margin:0;color:#596780;font-size:10px;line-height:1.65;overflow-wrap:anywhere}
+.canvas-sequence-card>small{display:block;margin-top:8px;color:#78859b;font-size:9px}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-overview,
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-overview *{color:#26344d!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>span{color:#6555a8!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>p{color:#596780!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>small{color:#78859b!important}
+@media(max-width:700px){.canvas-sequence-overview{padding:12px}.canvas-sequence-grid{grid-template-columns:1fr}.canvas-sequence-heading{align-items:flex-start;flex-direction:column}}
