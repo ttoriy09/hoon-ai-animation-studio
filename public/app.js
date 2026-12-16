@@ -555,7 +555,7 @@ async function summarizeActiveThread() {
 }
 function createAutonomousProject(idea) {
   const title = String(idea).replace(/^(애니메이션|영상|동영상|만화)\s*/i, '').replace(/(만들어\s*줘|만들고\s*싶어|제작해\s*줘|만들자|제작하고\s*싶어).*$/i, '').trim().slice(0, 36) || '새로운 애니메이션';
-  const project = { id: id(), title: title.endsWith('애니메이션') ? title : title + ' 애니메이션', description: idea.slice(0, 1200), storyIdea: idea.slice(0, 5000), genre: '판타지 · 일상', runtime: 1, ratio: '16:9', style: '따뜻한 2D 애니메이션', updatedAt: now(), scenes: [], characters: [], tasks: [], mediaAssets: [], videoJobs: [], agentMemory: { preferences: [] } };
+  const project = { id: id(), title: title.endsWith('애니메이션') ? title : title + ' 애니메이션', description: idea.slice(0, 1200), storyIdea: idea.slice(0, 5000), genre: '판타지 · 일상', runtime: 60, ratio: '16:9', style: '따뜻한 2D 애니메이션', updatedAt: now(), sequences: [], scenes: [], characters: [], tasks: [], mediaAssets: [], videoJobs: [], agentMemory: { preferences: [] } };
   projects.unshift(project); activeProjectId = project.id; localStorage.setItem('hoon-active-project', activeProjectId); return project;
 }
 const autonomousVideoTimers = new Map();
@@ -604,57 +604,74 @@ async function runAutonomousAnimation(idea, existingProject, threadId) {
   const thread = chatThreads.find((item) => item.id === threadId);
   if (thread) { thread.projectId = project.id; thread.title = '애니메이션 제작 · ' + project.title.slice(0, 18); }
   project.storyIdea = project.storyIdea || idea;
-  const baseProject = { title: project.title, description: project.description, storyIdea: idea, synopsis: project.synopsis || '', genre: project.genre, style: project.style, runtime: project.runtime, ratio: project.ratio, scenes: project.scenes || [], characters: project.characters || [], agentMemory: project.agentMemory || {} };
+  const shortForm = /단편|파일럿|테스트 영상|1분|2분|3분|5분|10분/i.test(idea);
+  const runtime = shortForm ? Math.max(1, Number(project.runtime) || 1) : (existingProject && Number(project.runtime) > 1 ? Number(project.runtime) : 60);
+  const sequenceCount = shortForm ? 4 : 8;
+  const baseProject = { title: project.title, description: project.description, storyIdea: idea, synopsis: project.synopsis || '', genre: project.genre, style: project.style, runtime, ratio: project.ratio || '16:9', sequences: project.sequences || [], scenes: project.scenes || [], characters: project.characters || [], agentMemory: project.agentMemory || {} };
   updateAgentWork('제작 방향과 시나리오 설계', 12, '아이디어를 제작 가능한 이야기와 장면으로 확장합니다.');
-  const prompt = '당신은 HOON의 자율형 애니메이션 제작 감독입니다. 짧은 아이디어를 제작 가능한 계획으로 확장하세요. 정보가 부족해도 합리적인 기본값을 정하고 질문만 반복하지 마세요. 기존 캐릭터는 보존하세요. 45~90초 파일럿, 4개 장면으로 설계하세요. 각 imagePrompt는 이미지 모델용 상세 영문 프롬프트, videoPrompt는 5~6초 동작 프롬프트입니다. 모든 장면에서 캐릭터 외형·의상을 일관되게 유지하세요. JSON만 반환: {"title":"제목","genre":"장르","style":"비주얼 스타일","synopsis":"시놉시스","characters":[{"name":"이름","age":"연령대","personality":"성격","appearance":"외형·의상 고정 설정","notes":"역할"}],"scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"사건","dialogue":"대사","camera":"카메라 연출","imagePrompt":"detailed English image prompt","videoPrompt":"English motion prompt","charactersInScene":["등장 캐릭터"]}]}. 아이디어: ' + idea + '\n제작 선호: ' + JSON.stringify(baseProject.agentMemory) + '\n프로젝트: ' + JSON.stringify(baseProject);
+  const prompt = '당신은 HOON의 자율형 애니메이션 총괄 제작 감독입니다. 감독이 짧은 아이디어를 주면 완성 가능한 제작 마스터 플랜을 만드세요. 질문을 반복하지 말고 합리적인 기본값을 사용하며 기존 캐릭터의 정체성과 기존 장면을 보존하세요. 목표 러닝타임 ' + runtime + '분, 화면비 16:9입니다. ' + (shortForm ? '단편/파일럿이므로 4개 시퀀스와 4~6개 핵심 장면으로 구성하세요.' : '장편 기본값이므로 3막 8시퀀스로 구성하세요. 각 시퀀스의 목적, 갈등 상승, 전환점, 예상 러닝타임을 명시하고 각 시퀀스를 대표하는 장면을 정확히 8개 만드세요. Act 1은 1~2번, Act 2는 3~6번, Act 3은 7~8번 시퀀스입니다.') + ' 장면마다 상세 영문 imagePrompt와 5~6초 영문 videoPrompt를 작성하고 모든 장면에서 캐릭터 외형·의상을 일관되게 유지하세요. JSON만 반환: {"title":"제목","genre":"장르","style":"비주얼 스타일","synopsis":"시놉시스","sequences":[{"number":1,"act":1,"title":"시퀀스 제목","purpose":"극적 목적","conflict":"갈등","turningPoint":"전환점","estimatedMinutes":7}],"characters":[{"name":"이름","age":"연령대","personality":"성격","appearance":"외형·의상 고정 설정","notes":"역할","characterSeedPrompt":"English character consistency prompt"}],"scenes":[{"sequenceNumber":1,"title":"장면 제목","location":"장소","mood":"분위기","description":"사건","dialogue":"대사","camera":"카메라 연출","imagePrompt":"detailed English image prompt","videoPrompt":"English motion prompt","charactersInScene":["등장 캐릭터"]}]}. 아이디어: ' + idea + '\n제작 선호: ' + JSON.stringify(baseProject.agentMemory) + '\n기존 프로젝트: ' + JSON.stringify(baseProject);
   const planned = await callAgentJson('auto-plan-' + project.id, prompt, baseProject);
   const plan = planned.data;
   if (!Array.isArray(plan.scenes) || !plan.scenes.length) throw new Error('제작 계획에 장면 데이터가 없습니다.');
-  project.title = String(plan.title || project.title).slice(0, 80); project.genre = String(plan.genre || project.genre).slice(0, 100); project.style = String(plan.style || project.style).slice(0, 200); project.synopsis = String(plan.synopsis || '').slice(0, 3000);
+  project.title = String(plan.title || project.title).slice(0, 80);
+  project.genre = String(plan.genre || project.genre).slice(0, 100);
+  project.style = String(plan.style || project.style).slice(0, 200);
+  project.synopsis = String(plan.synopsis || '').slice(0, 5000);
+  project.runtime = runtime;
+  project.ratio = '16:9';
+  project.sequences = Array.isArray(plan.sequences) ? plan.sequences.slice(0, 8).map((sequence, index) => ({ number: Number(sequence.number) || index + 1, act: Number(sequence.act) || (index < 2 ? 1 : index < 6 ? 2 : 3), title: String(sequence.title || 'Sequence ' + (index + 1)).slice(0, 120), purpose: String(sequence.purpose || '').slice(0, 500), conflict: String(sequence.conflict || '').slice(0, 500), turningPoint: String(sequence.turningPoint || '').slice(0, 500), estimatedMinutes: Math.max(1, Number(sequence.estimatedMinutes) || Math.round(runtime / sequenceCount)) })) : [];
   const cast = [...(project.characters || [])];
   for (const item of (Array.isArray(plan.characters) ? plan.characters : []).slice(0, 12)) {
     const name = String(item.name || '이름 미정').slice(0, 80);
     const found = cast.find((character) => character.name.trim().toLowerCase() === name.trim().toLowerCase());
-    const data = { name, age: String(item.age || ''), personality: String(item.personality || ''), appearance: String(item.appearance || ''), notes: String(item.notes || '') };
+    const data = { name, age: String(item.age || ''), personality: String(item.personality || ''), appearance: String(item.appearance || ''), notes: String(item.notes || ''), characterSeedPrompt: String(item.characterSeedPrompt || '') };
     if (found) Object.assign(found, data); else cast.push({ id: id(), ...data, voice: '' });
   }
   project.characters = cast.slice(0, 20);
-  project.scenes = plan.scenes.slice(0, 6).map((scene, index) => ({ id: id(), title: String(scene.title || '장면 ' + (index + 1)).slice(0, 120), location: String(scene.location || ''), mood: String(scene.mood || ''), description: String(scene.description || ''), dialogue: String(scene.dialogue || ''), camera: String(scene.camera || ''), imagePrompt: String(scene.imagePrompt || ''), videoPrompt: String(scene.videoPrompt || scene.imagePrompt || ''), charactersInScene: Array.isArray(scene.charactersInScene) ? scene.charactersInScene.map(String) : [], status: 'planning' }));
-  project.production = { status: 'storyboard_ready', startedAt: now(), plannedAt: now(), planProvider: planned.provider, stages: ['시나리오', '캐릭터', '스토리보드'] };
+  const plannedScenes = plan.scenes.slice(0, shortForm ? 6 : 8).map((scene, index) => ({ id: id(), sequenceNumber: Number(scene.sequenceNumber) || index + 1, title: String(scene.title || '장면 ' + (index + 1)).slice(0, 120), location: String(scene.location || ''), mood: String(scene.mood || ''), description: String(scene.description || ''), dialogue: String(scene.dialogue || ''), camera: String(scene.camera || ''), imagePrompt: String(scene.imagePrompt || ''), videoPrompt: String(scene.videoPrompt || scene.imagePrompt || ''), charactersInScene: Array.isArray(scene.charactersInScene) ? scene.charactersInScene.map(String) : [], status: 'planning' }));
+  if (project.scenes?.length) project.scenes = [...project.scenes, ...plannedScenes].slice(0, 24); else project.scenes = plannedScenes;
+  project.production = { status: 'storyboard_ready', startedAt: project.production?.startedAt || now(), plannedAt: now(), planProvider: planned.provider, approvalRequiredForMedia: true, stages: ['개발', '3막·8시퀀스', '캐릭터 바이블', '스토리보드'] };
   await persist(project);
-  updateAgentWork('캐릭터와 스토리보드 저장', 28, project.scenes.length + '개 장면과 ' + project.characters.length + '명의 캐릭터를 반영했습니다.');
+  updateAgentWork('제작 마스터 플랜 저장', 42, (shortForm ? '단편' : '장편') + ' 기획과 ' + project.scenes.length + '개 장면, ' + project.characters.length + '명의 캐릭터를 프로젝트에 저장했습니다.');
   let health = {}; try { const response = await fetch('/api/health'); health = await response.json(); } catch {}
-  const canImage = Boolean(health.providers?.image), canVideo = Boolean(health.providers?.video);
-  if (canImage) {
+  return { project, canImage: Boolean(health.providers?.image), canVideo: Boolean(health.providers?.video), queuedVideos: 0, failedVideos: 0, mediaRequiresApproval: true };
+}
+async function generateApprovedSceneMedia(project, kind) {
+  if (!project || !project.scenes?.length) throw new Error('먼저 AI 기획으로 스토리보드를 만들어 주세요.');
+  let health = {}; try { const response = await fetch('/api/health'); health = await response.json(); } catch {}
+  const available = kind === 'image' ? Boolean(health.providers?.image) : Boolean(health.providers?.video);
+  if (!available) throw new Error(kind === 'image' ? '이미지 생성 모델이 연결되어 있지 않거나 미디어 보안 설정이 비활성화되어 있습니다.' : '영상 생성 Provider가 연결되어 있지 않거나 미디어 보안 설정이 비활성화되어 있습니다.');
+  if (kind === 'image') {
+    let completed = 0;
     for (let i = 0; i < project.scenes.length; i++) {
-      const scene = project.scenes[i]; updateAgentWork('장면 이미지 생성', 30 + Math.round(i / project.scenes.length * 30), (i + 1) + '/' + project.scenes.length + ' 장면의 이미지를 생성합니다.');
-      const response = await fetch('/api/media/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: scene.imagePrompt.slice(0, 1800) }) });
+      const scene = project.scenes[i];
+      updateAgentWork('장면별 이미지 생성', 25 + Math.round(i / project.scenes.length * 65), (i + 1) + '/' + project.scenes.length + '개 장면 이미지 생성 중');
+      const response = await fetch('/api/media/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: String(scene.imagePrompt || scene.description).slice(0, 1800) }) });
       const result = await response.json().catch(() => ({}));
-      if (response.ok && result.image) {
+      if (!response.ok || !result.image) { scene.imageError = result.error || result.detail || '이미지 생성 실패'; scene.status = 'image_failed'; }
+      else {
         const dataUrl = 'data:' + (result.mimeType || 'image/jpeg') + ';base64,' + result.image;
         scene.generatedImage = dataUrl; scene.status = 'image_ready'; project.mediaAssets ||= [];
-        project.mediaAssets.unshift({ id: id(), name: scene.title + ' 이미지', type: result.mimeType || 'image/jpeg', dataUrl, prompt: scene.imagePrompt, createdAt: now(), source: 'autonomous-agent', sceneId: scene.id });
-      } else { scene.imageError = String(result.error || result.detail || '이미지 생성 실패'); scene.status = 'image_failed'; }
+        project.mediaAssets.unshift({ id: id(), name: scene.title + ' 이미지', type: result.mimeType || 'image/jpeg', dataUrl, prompt: scene.imagePrompt, createdAt: now(), source: 'approved-agent', sceneId: scene.id });
+        completed++;
+      }
       await persist(project);
     }
-    project.production.stages.push('장면 이미지');
+    project.production ||= {}; project.production.status = completed ? 'images_ready' : 'image_failed'; project.production.updatedAt = now(); await persist(project);
+    return { completed, total: project.scenes.length };
   }
-  let queued = 0, failed = 0;
-  if (canVideo) {
-    project.videoJobs ||= [];
-    const results = await Promise.all(project.scenes.map(async (scene) => {
-      const response = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: String(scene.videoPrompt || scene.description).slice(0, 1800), imageData: scene.generatedImage || '' }) });
-      const result = await response.json().catch(() => ({}));
-      return response.ok && result.requestId ? { sceneId: scene.id, requestId: result.requestId, model: result.model, mode: scene.generatedImage ? 'image' : 'text', prompt: scene.videoPrompt || scene.description, status: result.status || 'IN_QUEUE', createdAt: now() } : { sceneId: scene.id, status: 'failed', error: result.error || result.detail || '영상 요청 실패' };
-    }));
-    project.videoJobs.push(...results); queued = results.filter((job) => job.requestId).length; failed = results.length - queued;
-    for (const job of results.filter((item) => item.requestId)) project.tasks.unshift({ id: id(), title: '영상 생성 · ' + (project.scenes.find((scene) => scene.id === job.sceneId)?.title || '장면'), kind: '영상 생성', status: 'running', progress: 10, note: 'LTX 영상 모델 대기열에 접수됨', provider: 'fal-ltx-2.3', requestId: job.requestId, updatedAt: now() });
-    project.production.stages.push('영상 생성 요청');
-  }
-  project.production.status = canVideo ? 'media_queued' : canImage ? 'images_ready' : 'storyboard_ready'; project.production.updatedAt = now();
-  await persist(project);
+  project.videoJobs ||= []; project.tasks ||= [];
+  const results = await Promise.all(project.scenes.map(async (scene) => {
+    const response = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: String(scene.videoPrompt || scene.description).slice(0, 1800), imageData: scene.generatedImage || '' }) });
+    const result = await response.json().catch(() => ({}));
+    return response.ok && result.requestId ? { sceneId: scene.id, requestId: result.requestId, model: result.model, mode: scene.generatedImage ? 'image' : 'text', prompt: scene.videoPrompt || scene.description, status: result.status || 'IN_QUEUE', createdAt: now() } : { sceneId: scene.id, status: 'failed', error: result.error || result.detail || '영상 요청 실패' };
+  }));
+  project.videoJobs.push(...results);
+  const queued = results.filter((job) => job.requestId).length;
+  for (const job of results.filter((item) => item.requestId)) project.tasks.unshift({ id: id(), title: '영상 생성 · ' + (project.scenes.find((scene) => scene.id === job.sceneId)?.title || '장면'), kind: '영상 생성', status: 'running', progress: 10, note: '감독 승인 후 LTX 영상 모델 대기열에 접수됨', provider: 'fal-ltx-2.3', requestId: job.requestId, updatedAt: now() });
+  project.production ||= {}; project.production.status = queued ? 'media_queued' : 'video_failed'; project.production.updatedAt = now(); await persist(project);
   if (queued) pollAutonomousVideoJobs(project.id);
-  return { project, canImage, canVideo, queuedVideos: queued, failedVideos: failed };
+  return { queued, failed: results.length - queued, total: results.length };
 }
 
 async function sendChat(message, attachments = []) {
@@ -688,7 +705,7 @@ async function sendChat(message, attachments = []) {
     const autonomousIntent = /(?:애니메이션|동영상|영상|만화).{0,28}(?:만들고 싶|만들어 ?(?:줘|주세요)|제작해 ?(?:줘|주세요)|제작하고 싶|만들자|만들어볼래)|(?:만들고 싶|만들어 ?줘|제작해 ?줘).{0,24}(?:애니메이션|동영상|영상|만화)/i.test(baseText);
     if (autonomousIntent) {
       const result = await runAutonomousAnimation(baseText, project, activeChatThreadId);
-      const summary = '자율 제작 계획을 구성했어요.\\n프로젝트: ' + result.project.title + '\\n시나리오·캐릭터·스토리보드: ' + result.project.scenes.length + '개 장면 반영 완료.\\n이미지 생성: ' + (result.canImage ? '연결된 이미지 모델로 처리' : '모델 연결 필요') + '\\n영상 생성: ' + (result.canVideo ? result.queuedVideos + '개 장면 작업 접수' : '영상 모델 연결 필요') + (result.failedVideos ? ' (' + result.failedVideos + '개 실패)' : '') + '\\n\\nCanvas에서 장면을 확인할 수 있어요. 영상 작업은 생성 대기열에서 계속 처리됩니다.';
+      const summary = '자율 기획 1차 단계가 완료됐어요.\\n프로젝트: ' + result.project.title + '\\n러닝타임: ' + result.project.runtime + '분 · 화면비: 16:9\\n구성: ' + (result.project.sequences?.length || 0) + '개 시퀀스 · ' + result.project.scenes.length + '개 핵심 장면 · 캐릭터 ' + result.project.characters.length + '명\\n이미지 모델: ' + (result.canImage ? '연결 확인됨' : '연결 필요') + '\\n영상 모델: ' + (result.canVideo ? '연결 확인됨' : '연결 필요') + '\\n\\nCanvas에서 기획안을 검토해 주세요. 비용이 발생할 수 있는 이미지·영상 생성은 자동 실행하지 않았습니다. 감독이 승인하면 “장면별 이미지 생성해 줘” 또는 “장면별 영상 생성해 줘”라고 요청해 실행할 수 있어요.';
       chat.pop(); chat.push({ role: 'assistant', text: summary, provider: 'autonomous-agent' });
       finishAgentWork(result.canVideo ? '시나리오·이미지·영상 작업을 생성 대기열에 전달했습니다.' : '시나리오와 스토리보드를 저장했습니다. 미디어 모델 연결 후 이미지와 영상을 생성할 수 있습니다.', result.canVideo ? '영상 생성 접수 완료' : '스토리보드 준비 완료');
       saveChatThreads(); canvasTab = 'storyboard'; currentPage = 'agent'; render(); summarizeActiveThread(); return;
@@ -702,6 +719,17 @@ async function sendChat(message, attachments = []) {
       const storyboardBrief = ['사용자 요청: ' + baseText, '프로젝트 원안: ' + (project.storyIdea || project.description || ''), '현재 시놉시스: ' + (project.synopsis || ''), '기존 시나리오 및 장면: ' + sceneContext, '기존 캐릭터 설정(이름·외형·성격 유지): ' + castContext, '최근 대화 맥락: ' + recentContext].join('\\n\\n');
       updateAgentWork('시나리오를 스토리보드로 변환', 24, '대화와 프로젝트의 시나리오·캐릭터 정보를 모아 장면별 구성으로 변환합니다.');
       await buildStoryboardFromIdea(baseText, true, storyboardBrief); return;
+    }
+    const batchMediaKind = /(?:장면별|모든 장면|전체 장면).{0,24}(?:이미지|그림).{0,16}(?:생성|만들)|(?:이미지|그림).{0,16}(?:장면별|모든 장면|전체 장면).{0,16}(?:생성|만들)/i.test(baseText) ? 'image' : /(?:장면별|모든 장면|전체 장면).{0,24}(?:영상|동영상).{0,16}(?:생성|만들)|(?:영상|동영상).{0,16}(?:장면별|모든 장면|전체 장면).{0,16}(?:생성|만들)/i.test(baseText) ? 'video' : '';
+    if (batchMediaKind) {
+      const project = activeProject();
+      if (!project) throw new Error('먼저 AI 기획으로 프로젝트와 스토리보드를 만들어 주세요.');
+      updateAgentWork(batchMediaKind === 'image' ? '감독 승인 · 장면 이미지 생성' : '감독 승인 · 장면 영상 생성', 20, '명시적인 생성 요청을 확인했습니다. 프로젝트의 모든 장면을 처리합니다.');
+      const generated = await generateApprovedSceneMedia(project, batchMediaKind);
+      const note = batchMediaKind === 'image' ? generated.completed + '/' + generated.total + '개 장면 이미지 생성 완료' : generated.queued + '/' + generated.total + '개 장면 영상 작업 접수';
+      chat.pop(); chat.push({ role: 'assistant', text: note + '\\n결과는 프로젝트의 Canvas와 작업 큐에서 확인할 수 있습니다.', provider: 'autonomous-agent' });
+      finishAgentWork(note, batchMediaKind === 'image' ? '이미지 생성 완료' : '영상 생성 접수 완료');
+      saveChatThreads(); render(); summarizeActiveThread(); return;
     }
     const mediaIntent = /(?:이미지|그림|포스터|일러스트).{0,24}(?:생성해 ?줘|만들어 ?줘|그려 ?줘)|(?:그려줘|이미지로 만들어|그림으로 만들어)/i.test(baseText) ? 'image' : /(?:영상|동영상).{0,24}(?:생성해 ?줘|만들어 ?줘|변환해 ?줘)|(?:영상으로 만들어|사진을 움직여|이미지를 움직여|움직이는 장면으로 만들어)/i.test(baseText) ? 'video' : '';
     if (mediaIntent) {
@@ -917,7 +945,7 @@ app.addEventListener('submit', (event) => {
   if (event.target.id === 'profile-form') { event.preventDefault(); const data = new FormData(event.target); profile = { displayName: String(data.get('displayName') || '').trim(), bio: String(data.get('bio') || '').trim() }; localStorage.setItem('hoon-profile', JSON.stringify(profile)); render(); toast('프로필을 이 기기에 저장했어요.'); }
   if (event.target.id === 'demo-signup-form') { event.preventDefault(); const data = new FormData(event.target); const name = String(data.get('displayName') || '').trim(); if (!name) return; profile = { ...profile, displayName: name }; localStorage.setItem('hoon-profile', JSON.stringify(profile)); demoSession = true; localStorage.setItem('hoon-demo-session', '1'); accountMode = 'login'; render(); toast('시험용 체험 계정을 만들었어요.'); }
   if (event.target.id === 'chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; const files = pendingChatAttachments; pendingChatAttachments = []; const tray = document.querySelector('#chat-pending-files'); if (tray) tray.innerHTML = ''; sendChat(message, files); }
-  if (event.target.id === 'home-chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; sendChat(message); }
+  if (event.target.id === 'home-chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; currentPage = 'agent'; sendChat(message); }
   if (event.target.id === 'storyboard-form') { event.preventDefault(); buildStoryboardFromIdea(event.target); }
   if (event.target.id === 'media-image-form') { event.preventDefault(); generateSceneImage(event.target); }
   if (event.target.id === 'media-video-form') { event.preventDefault(); requestSceneVideo(event.target); }
