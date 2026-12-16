@@ -1691,3 +1691,36 @@ html:has(.intro-page),body:has(.intro-page),body:has(.intro-page) #app{
 .agent-fullscreen .mm-message-text a{color:#bdb2ff!important;text-decoration:underline}
 .agent-fullscreen .mm-message-text code{color:#fff!important;background:#101a2d!important}
 @media(max-width:760px){.intro-page{overflow:visible!important;overflow-x:clip!important}.intro-page .intro-hero{min-height:0}}
+
+
+/* HOON agent readability pass: bright text on dark chat surfaces */
+.agent-fullscreen .mm-message.user .mm-message-text,
+.agent-fullscreen .mm-message.user .mm-message-text *,
+.agent-fullscreen .mm-message.user .mm-message-text p,
+.agent-fullscreen .mm-message.user .mm-message-text li,
+.agent-fullscreen .mm-message.user .mm-message-text strong,
+.agent-fullscreen .mm-message.user .mm-message-text em{
+  color:#FFFFFF!important;
+  opacity:1!important;
+}
+.agent-fullscreen .mm-message.user .mm-message-body{
+  background:linear-gradient(135deg,#51458B 0%,#354E70 58%,#285C68 100%)!important;
+  border-color:rgba(207,215,255,.34)!important;
+}
+.agent-fullscreen .mm-message.user .mm-message-head small{
+  color:#F2F3FF!important;
+}
+.agent-fullscreen .mm-message.user .chat-copy-button{
+  color:#FFFFFF!important;
+  background:rgba(10,16,32,.48)!important;
+  border-color:rgba(255,255,255,.28)!important;
+}
+.agent-fullscreen .mm-message.assistant .mm-message-text,
+.agent-fullscreen .mm-message.assistant .mm-message-text *,
+.agent-fullscreen .mm-message.assistant .mm-message-text p,
+.agent-fullscreen .mm-message.assistant .mm-message-text li{
+  color:#F5F7FF!important;
+}
+.agent-fullscreen .mm-message-text p,
+.agent-fullscreen .mm-message-text li{line-height:1.78!important}
+.agent-fullscreen .mm-message-text{overflow-wrap:anywhere;word-break:normal}
