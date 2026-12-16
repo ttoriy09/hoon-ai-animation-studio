@@ -1918,3 +1918,50 @@ button,a{-webkit-tap-highlight-color:transparent}
 .agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>p{color:#596780!important}
 .agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>small{color:#78859b!important}
 @media(max-width:700px){.canvas-sequence-overview{padding:12px}.canvas-sequence-grid{grid-template-columns:1fr}.canvas-sequence-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Accessibility contrast pass: brighten secondary text on dark studio surfaces. */
+.app-shell .muted,
+.app-shell .stat-note,
+.app-shell .project-meta,
+.app-shell .task-copy small,
+.app-shell .helper-note,
+.app-shell .queue-note,
+.app-shell .footer-note,
+.app-shell .profile small,
+.app-shell .offline-card small,
+.app-shell .project-switcher small,
+.app-shell .breadcrumbs,
+.app-shell .connection,
+.app-shell .save-status,
+.app-shell .workspace-label,
+.app-shell .eyebrow,
+.app-shell label,
+.app-shell .progress-steps span,
+.app-shell .notice-line,
+.app-shell .queue-card-bottom,
+.app-shell .agent-strip-copy small {
+  color: #c0cbe0 !important;
+}
+.app-shell input::placeholder,
+.app-shell textarea::placeholder {
+  color: #aebbd3 !important;
+  opacity: 1;
+}
+.app-shell .nav-link { color: #c4cde0; }
+.app-shell .nav-link:hover,
+.app-shell .nav-link.active { color: #ffffff; }
+.app-shell .text-button,
+.app-shell .section-heading .text-button { color: #c3b8ff; }
+.app-shell .stat-label,
+.app-shell .progress-head { color: #d0d8e9; }
+.app-shell .project-meta small:last-child,
+.app-shell .progress-head b { color: #d0c5ff; }
+/* Preserve dark ink and clear hierarchy on the white Canvas workspace. */
+.agent-fullscreen .chat-canvas-drawer,
+.agent-fullscreen .chat-canvas-drawer * { text-shadow: none; }
+.agent-fullscreen .chat-canvas-drawer .canvas-section-head p,
+.agent-fullscreen .chat-canvas-drawer .canvas-list-card p,
+.agent-fullscreen .chat-canvas-drawer .canvas-list-card small,
+.agent-fullscreen .chat-canvas-drawer .canvas-production-status small,
+.agent-fullscreen .chat-canvas-drawer .canvas-agent-work-slot small { color: #52617a !important; }
