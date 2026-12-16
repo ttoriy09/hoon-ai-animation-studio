@@ -319,7 +319,7 @@ function renderAgent(project) {
       </div>
     </header>
     <section class="chat-main-column">
-      <div id="agent-work-progress-slot">${agentWorkMarkup()}</div><div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">메시지를 입력해 대화를 시작하세요.</div>'}</div>
+      <div id="agent-work-progress-slot">${agentWorkMarkup()}</div><div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">메시지를 입력해 대화를 시작하세요.</div>'}<button type="button" class="chat-scroll-bottom" data-chat-scroll-bottom aria-label="채팅 맨 아래로 이동" title="최신 메시지로 이동">↓</button></div>
       <form id="chat-form" class="agent-chat-composer">
         <div class="chat-composer-attachment-row"><button type="button" class="chat-attach-trigger" data-action="attach-chat-file">＋</button><span>파일 첨부</span><small>텍스트 문서 · 이미지</small></div>
         <div id="chat-pending-files" class="chat-pending-files"></div>
@@ -864,6 +864,12 @@ async function buildStoryboardFromIdea(form, fromChat = false, sourceContext = '
 }
 
 app.addEventListener('click', async (event) => {
+  if (event.target.closest('[data-chat-scroll-bottom]')) {
+    const panel = document.querySelector('#chat-messages');
+    if (panel) panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' });
+    return;
+  }
+
   const copyButton = event.target.closest('[data-copy-message]');
   if (copyButton) {
     const index = Number(copyButton.dataset.copyMessage);
