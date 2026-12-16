@@ -137,8 +137,8 @@ function renderIntro() {
   return `
     <main class="intro-page">
       <div class="intro-nav"><a class="intro-brand" href="#" data-action="enter-studio"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>AI ANIMATION STUDIO</small></span></a><span class="intro-nav-tag">AGENT-POWERED CREATIVE WORKSPACE</span><button class="button button-glass" data-page="account">로그인 · 회원가입</button></div>
-      <section class="intro-hero" data-reveal><div class="intro-copy"><span class="intro-overline"><i></i> YOUR AI FILM CREW IS READY</span><h1>이제, 시네마틱 영상과<br>단편 영화는<br><em>AI 에이전트에게 맡기세요.</em></h1><p>창작의 부담에서 벗어나세요.<br>아이디어를 들려주면 에이전트와 함께 기획하고, 장면을 구성하고, 제작 과정을 관리할 수 있습니다.</p><div class="intro-actions"><button class="button button-primary intro-start" data-action="enter-studio">나만의 스튜디오 시작하기 <span>→</span></button><span class="intro-caption">IDEA IN. STORY OUT. YOUR VISION.</span></div></div>
-      <div class="intro-art" aria-hidden="true"><div class="intro-glow"></div><div class="intro-film-ring film-ring-one"></div><div class="intro-film-ring film-ring-two"></div><div class="intro-film-core"><span>✦</span><b>HOON AI</b><small>CREATIVE DIRECTOR</small></div><div class="intro-float intro-float-a">✧ <b>STORY</b><small>아이디어를 이야기로</small></div><div class="intro-float intro-float-b">▣ <b>SCENES</b><small>장면과 스토리보드</small></div><div class="intro-float intro-float-c">▶ <b>MOTION</b><small>이미지와 영상 워크플로</small></div></div></section>
+      <section class="intro-hero" data-reveal><div class="intro-copy"><span class="intro-overline"><i></i> AUTONOMOUS CREATIVE WORKSPACE</span><h1>상상한 이야기를<br>하나의 작품으로.<br><em>AI와 함께 만드는 스튜디오.</em></h1><p>아이디어에서 시나리오, 캐릭터, 스토리보드까지.<br>제작의 모든 단계를 하나의 창작 워크스페이스에서 설계하세요.</p><div class="intro-actions"><button class="button button-primary intro-start" data-action="enter-studio">스튜디오 시작하기 <span>↗</span></button><span class="intro-caption">PLAN · DESIGN · CREATE</span></div><div class="intro-proof-row"><span><i></i> CREATIVE WORKSPACE</span><span>01 / IDEA TO STORY</span></div></div>
+      <div class="intro-art" aria-hidden="true"><div class="intro-glow"></div><div class="intro-film-ring film-ring-one"></div><div class="intro-film-ring film-ring-two"></div><div class="intro-film-core"><span>✳</span><b>HOON</b><small>AI PRODUCTION STUDIO</small><i class="intro-core-orbit"></i></div><div class="intro-float intro-float-a"><small>01 / STORY ENGINE</small><b>시나리오 설계</b><span>IDEA → SCRIPT</span></div><div class="intro-float intro-float-b"><small>02 / VISUAL DESIGN</small><b>캐릭터 · 스토리보드</b><span>DESIGN → SCENES</span></div><div class="intro-float intro-float-c"><small>03 / MEDIA LAB</small><b>이미지 · 영상 제작</b><span>IMAGE → MOTION</span></div><div class="intro-art-index">H / 2026<br>CREATIVE SYSTEM</div></div></section>
       <section class="intro-benefits" data-reveal><article><span>01</span><b>기획부터 한곳에서</b><small>프로젝트와 스토리를 체계적으로 정리</small></article><article><span>02</span><b>에이전트와 협업</b><small>대화로 다음 제작 단계를 구상</small></article><article><span>03</span><b>제작 흐름을 한눈에</b><small>장면, 미디어, 작업 상태를 통합 관리</small></article></section>
       <section class="intro-faq" data-reveal><div class="intro-faq-heading"><span class="eyebrow">HELP CENTER</span><h2>자주 묻는 질문</h2><p>HOON AI Animation Studio를 처음 이용할 때 궁금한 점을 확인하세요.</p></div><div class="intro-faq-list">
         <details><summary>HOON AI Animation Studio는 어떤 서비스인가요?</summary><p>아이디어를 프로젝트로 정리하고, AI 에이전트와 대본·스토리보드·캐릭터·미디어 제작 과정을 관리하는 창작 워크스페이스입니다.</p></details>
@@ -183,15 +183,23 @@ function initIntroScrollEffects() {
     artwork.style.setProperty('--intro-scale', String(1 + progress * 0.055));
     artwork.style.setProperty('--intro-tilt', ((0.5 - progress) * 3.2).toFixed(2) + 'deg');
   };
+  let artworkFrame = 0;
+  const scheduleArtworkUpdate = () => {
+    if (artworkFrame) return;
+    artworkFrame = requestAnimationFrame(() => { artworkFrame = 0; updateArtwork(); });
+  };
   if (!introScrollBound) {
-    window.addEventListener('scroll', updateArtwork, { passive: true });
-    window.addEventListener('resize', updateArtwork, { passive: true });
+    window.addEventListener('scroll', scheduleArtworkUpdate, { passive: true });
+    window.addEventListener('resize', scheduleArtworkUpdate, { passive: true });
     introScrollBound = true;
   }
   updateArtwork();
 }
 function render() {
   const preservedPageScroll = window.scrollY;
+  const previousChatPanel = document.querySelector('#chat-messages');
+  const previousChatScroll = previousChatPanel?.scrollTop ?? null;
+  const previousChatNearBottom = previousChatPanel ? previousChatPanel.scrollHeight - previousChatPanel.clientHeight - previousChatPanel.scrollTop < 100 : true;
   if (currentPage === 'intro') { app.innerHTML = renderIntro(); initIntroScrollEffects(); return; }
   const project = activeProject();
   const navButton = ([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`;
@@ -199,7 +207,15 @@ function render() {
   const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'media' ? renderMedia(project) : currentPage === 'agent' ? renderAgent(project) : currentPage === 'account' ? renderAccount() : renderSettings();
   app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#home" data-page="home"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>ANIMATION STUDIO</small></span></a><div class="workspace-label">MY STUDIO</div><div class="project-switcher"><span class="switcher-dot"></span><span><b>${escapeHtml(project?.title || '프로젝트 선택')}</b><small>로컬 프로젝트</small></span><button aria-label="프로젝트 목록" data-page="projects">⌄</button></div><nav>${nav}</nav><div class="sidebar-bottom"><button class="profile profile-button" data-page="account"><span class="avatar">${escapeHtml((profile.displayName || '감독').slice(0,1))}</span><span><b>${escapeHtml(profile.displayName || '감독 워크스페이스')}</b><small>프로필 및 계정 설정</small></span><span class="more">↗</span></button></div></aside><main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>HOON Studio</span><span>/</span><b>${(currentPage === 'account' ? '프로필 · 계정' : navItems.find(([key]) => key === currentPage)?.[2]) || '대시보드'}</b></div><div class="top-actions"><span class="connection"><i></i><span data-network>확인 중</span></span><span class="save-status"><i>✓</i><span data-save-state>모든 변경사항이 기기에 저장됩니다</span></span><button class="button button-quiet button-small" data-page="intro">소개 페이지</button><button class="icon-button account-top-button" data-page="account" title="프로필 및 계정">◉</button><button class="icon-button import-top-button" data-action="import" title="프로젝트 가져오기">⇧</button><button class="button button-primary button-small" data-action="new-project"><span>＋</span> 새 프로젝트</button></div></header><div class="page-content">${content}</div><footer class="footer-note"><span>HOON Studio · 로컬 제작 공간</span><span>AI 생성 · 제공자 연결 상태에 따라 사용 가능</span></footer></main><nav class="bottom-nav" aria-label="주요 메뉴"><button data-page="home" class="${currentPage === 'home' ? 'active' : ''}"><span>⌂</span>홈</button><button data-page="projects" class="${currentPage === 'projects' ? 'active' : ''}"><span>▧</span>프로젝트</button><button data-page="agent" class="${currentPage === 'agent' ? 'active' : ''}"><span>✳</span>AI 채팅</button><button data-page="story" class="${currentPage === 'story' ? 'active' : ''}"><span>▤</span>스토리</button><button data-page="media" class="${currentPage === 'media' ? 'active' : ''}"><span>◈</span>미디어</button></nav></div><input id="import-file" type="file" accept="application/json,.json" hidden /><div id="toast" role="status" class="toast"></div><dialog id="project-dialog" class="modal"><form id="project-form"><div class="modal-heading"><span class="eyebrow">새로운 시작</span><button type="button" class="icon-button" data-action="close-modal">×</button></div><h2>새 프로젝트 만들기</h2><p class="muted">프로젝트 정보는 이 기기에 저장되며 오프라인에서도 수정할 수 있어요.</p><label>작품 제목<input name="title" required maxlength="80" placeholder="예: 별빛을 배달하는 토끼" /></label><label>한 줄 소개<textarea name="description" rows="3" placeholder="어떤 이야기를 만들고 싶나요?"></textarea></label><div class="form-row"><label>장르<input name="genre" placeholder="판타지 · 어드벤처" /></label><label>러닝타임(분)<input name="runtime" type="number" min="1" value="10" /></label></div><label>화면 비율<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>2.39:1</option></select></label><div class="modal-actions"><button type="button" class="button button-quiet" data-action="close-modal">취소</button><button class="button button-primary" type="submit">프로젝트 만들기 <span>→</span></button></div></form></dialog>`;
   updateNetwork();
-  requestAnimationFrame(() => window.scrollTo({ top: preservedPageScroll, behavior: 'auto' }));
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: preservedPageScroll, behavior: 'auto' });
+    if (currentPage === 'agent') {
+      const panel = document.querySelector('#chat-messages');
+      if (panel) panel.scrollTop = previousChatScroll !== null && !previousChatNearBottom
+        ? Math.min(previousChatScroll, panel.scrollHeight)
+        : panel.scrollHeight;
+    }
+  });
 }
 function pageHeader(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
