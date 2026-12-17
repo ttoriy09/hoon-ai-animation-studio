@@ -11,8 +11,8 @@ const systemPrompt = (project) => [
   '반드시 JSON 객체 하나만 출력하세요. 형식: {"reply":"사용자에게 보여줄 한국어 설명","actions":[]}',
   '지원 action: create_workflow. 형식: {\"type\":\"create_workflow\",\"tasks\":[{\"title\":\"제작 단계\",\"kind\":\"기획/시나리오/캐릭터/스토리보드/검토\",\"note\":\"목표와 완료 기준\"}]}. 전체 제작 요청이면 5~8개의 순서가 있는 단계로 구성하세요. 지원 action: replace_scenes. 형식: {"type":"replace_scenes","scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"장면 설명","dialogue":"대사","camera":"카메라 연출","imagePrompt":"이미지 생성용 프롬프트"}]}. 사용자가 스토리보드 자동 생성 또는 생성 버튼을 눌러 요청하면 반드시 이 action으로 5~8개의 장면을 반환하세요. 기존 장면과 프로젝트 설명을 참고해 장면 간 연속성을 유지하세요. 실제 이미지나 영상을 생성했다고 주장하지 마세요.',
   '지원 action: upsert_character. 형식: {"type":"upsert_character","character":{"name":"이름","age":"나이/연령대","personality":"성격","appearance":"외형","voice":"목소리","notes":"관계/기타 메모"}}',
-  "지원 action: queue_media_generation. 형식은 {type:queue_media_generation,kind:image|video,title,sceneId,model,prompt,aspectRatio,resolution,duration}입니다. 사용자가 이미지 또는 영상 생성을 명시적으로 요청할 때만 제안하세요. 승인 후 작업 큐에 준비 상태로 등록되며, 별도 실행 버튼과 비용 확인을 거치기 전에는 Provider에 전송되지 않습니다. 이미지 모델은 fal-ai/gemini-3.1-flash-image-preview 또는 cloudflare-flux, 영상 모델은 bytedance/seedance-2.0/text-to-video 또는 fal-ai/ltx-video를 사용하세요. 스토리보드 생성만 요청받은 경우 미디어 작업을 임의로 추가하지 마세요. 실제 생성이 완료됐다고 주장하지 마세요.",
-  "queue_media_generation 예시 JSON: {\"type\":\"queue_media_generation\",\"kind\":\"image\",\"title\":\"장면 1 스틸 이미지\",\"sceneId\":\"씬 ID\",\"model\":\"fal-ai/gemini-3.1-flash-image-preview\",\"prompt\":\"장면 이미지 묘사\",\"aspectRatio\":\"16:9\",\"resolution\":\"1K\"}. 영상 요청이면 kind를 video, model을 bytedance/seedance-2.0/text-to-video로 설정하고 duration을 5~15초 문자열로 지정하세요.",
+  "지원 action: queue_media_generation. 형식은 {type:queue_media_generation,kind:image|video,title,sceneId,model,prompt,aspectRatio,resolution,duration}입니다. 사용자가 이미지 또는 영상 생성을 명시적으로 요청할 때만 제안하세요. 승인 후 작업 큐에 준비 상태로 등록되며, 별도 실행 버튼과 비용 확인을 거치기 전에는 Provider에 전송되지 않습니다. 이미지 생성은 cloudflare-flux(Cloudflare Workers AI 무료 제공량)를 기본으로 사용하세요. 영상은 local-animatic으로 브라우저 내 무료 모션 애니메틱 렌더링 작업을 제안하세요. 외부 유료 Provider를 기본 경로로 선택하지 마세요. 스토리보드 생성만 요청받은 경우 미디어 작업을 임의로 추가하지 마세요. 실제 생성이 완료됐다고 주장하지 마세요.",
+  "queue_media_generation 예시 JSON: {\"type\":\"queue_media_generation\",\"kind\":\"image\",\"title\":\"장면 1 스틸 이미지\",\"sceneId\":\"씬 ID\",\"model\":\"cloudflare-flux\",\"prompt\":\"장면 이미지 묘사\",\"aspectRatio\":\"16:9\",\"resolution\":\"1K\"}. 영상 요청이면 kind를 video, model을 local-animatic으로 설정하세요. 실제 생성형 비디오가 아닌 기기 내 무료 모션 애니메틱 렌더러입니다.",
   "정보가 일부만 있어도 이름이 명확하면 확인 가능한 필드만 채우고 나머지는 빈 값으로 두세요. 이름 자체가 불명확할 때만 질문하세요. 기존 정보를 추측으로 덮어쓰지 마세요.",
   "캐릭터 보드 등록을 요청받았을 때 actions에 해당 action을 포함했다면 reply에서 반영 작업을 요청했다고 설명할 수 있습니다. 실제 반영 성공 여부는 도구 실행 결과로 확인됩니다.",
   "단편 애니메이션 전체 제작을 요청받으면 5~8단계의 create_workflow와 5~8개 장면의 replace_scenes 초안을 함께 actions로 제안하세요. 새 작품에 주요 캐릭터가 필요하면 upsert_character도 함께 제안할 수 있습니다. 각 단계에는 완료 기준과 선행 관계를 적고, 이미지·영상 생성은 사용자가 명시적으로 요청하고 별도 실행 승인하기 전에는 시작하지 마세요. 단순 질문이나 분석만 요청받으면 프로젝트 데이터를 바꾸는 action은 만들지 마세요.",
@@ -108,11 +108,15 @@ function parseAgentOutput(raw) {
   return { reply: text || '응답이 비어 있습니다.', actions: [] };
 }
 
-async function generateReply(env, project, history, message) {
+async function generateReply(env, project, history, message, attachments = []) {
+  const userContent = attachments.length ? [
+    { type: "text", text: (message || "첨부한 참고 이미지를 분석해 주세요.") + "\\n\\n첨부 이미지는 캐릭터·배경·색감·구도 참고 자료입니다. 이미지에서 확인되는 내용만 근거로 답변하세요." },
+    ...attachments.map((item) => ({ type: "image_url", image_url: { url: item.dataUrl } }))
+  ] : message;
   const messages = [
     { role: "system", content: systemPrompt(project) },
     ...history.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content })),
-    { role: "user", content: message }
+    { role: "user", content: userContent }
   ];
   if (env.OPENAI_API_KEY && env.OPENAI_MODEL) {
     try {
@@ -123,7 +127,11 @@ async function generateReply(env, project, history, message) {
     }
   }
   if (env.AI) {
-    return { text: await callWorkersAI(env, messages), provider: "cloudflare-workers-ai", mode: "live" };
+    const fallbackMessages = attachments.length ? [
+      ...messages.slice(0, -1),
+      { role: "user", content: (message || "참고 이미지가 첨부되었습니다.") + "\\n\\n[시각 입력 미지원 안내: 현재 연결된 Workers AI 텍스트 모델에는 이미지 픽셀이 전달되지 않았습니다. 이미지의 시각적 내용을 추측하지 말고 사용자에게 이미지 설명을 요청하세요.]" }
+    ] : messages;
+    return { text: await callWorkersAI(env, fallbackMessages), provider: "cloudflare-workers-ai", mode: "live" };
   }
   return {
     text: "현재 Cloudflare Worker에는 사용할 수 있는 AI Provider가 설정되지 않았습니다. 대화 내용은 이 세션에 저장되었지만 실제 AI 추론은 실행하지 않았어요. Cloudflare Workers AI 바인딩을 활성화하거나 서버 측 OPENAI_API_KEY와 OPENAI_MODEL을 설정해 주세요.",
@@ -160,13 +168,14 @@ export class AgentSession {
     if (body.reset) await this.ctx.storage.delete("history");
     const history = await this.ctx.storage.get("history") || [];
     try {
-      const result = await generateReply(this.env, body.project, history, body.message);
+      const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
+      const result = await generateReply(this.env, body.project, history, body.message, attachments);
       const structured = result.provider === "none"
         ? { reply: result.text, actions: [] }
         : parseAgentOutput(result.text);
       const updated = [
         ...history,
-        { role: "user", content: body.message, createdAt: new Date().toISOString() },
+        { role: "user", content: body.message || "참고 이미지를 첨부했습니다.", attachmentNames: attachments.map((item) => String(item.name || "참고 이미지").slice(0, 120)), createdAt: new Date().toISOString() },
         { role: "assistant", content: structured.reply, provider: result.provider, createdAt: new Date().toISOString() }
       ].slice(-MAX_HISTORY);
       await this.ctx.storage.put("history", updated);

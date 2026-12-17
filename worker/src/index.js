@@ -31,10 +31,11 @@ export default {
         providers: {
           workersAI: Boolean(env.AI),
           external: Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL),
-          image: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && (env.FAL_KEY || env.AI)),
-          video: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && env.FAL_KEY),
-          imageFal: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && env.FAL_KEY),
-          imageWorkersAI: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && env.AI)
+          image: Boolean(env.AI),
+          video: false,
+          imageFal: false,
+          imageWorkersAI: Boolean(env.AI),
+          videoLocal: true
         }
       }, 200, headers);
     }
@@ -48,11 +49,10 @@ export default {
     ]);
 
     if (url.pathname === "/api/media/image" && request.method === "POST") {
-      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다. Cloudflare Access 보호와 MEDIA_GENERATION_ENABLED=true 설정이 필요합니다." }, 403, headers);
       let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
       const prompt = String(body.prompt || "").trim();
       if (!prompt || prompt.length > 1800) return json({ error: "이미지 프롬프트는 1~1800자여야 합니다." }, 400, headers);
-      const model = String(body.model || "fal-ai/gemini-3.1-flash-image-preview");
+      const model = String(body.model || "cloudflare-flux");
       if (model === "cloudflare-flux") {
         if (!env.AI) return json({ error: "Cloudflare Workers AI 바인딩이 설정되지 않았습니다." }, 503, headers);
         try {
@@ -62,6 +62,7 @@ export default {
           return json({ ok: true, provider: "cloudflare-workers-ai", mimeType: "image/jpeg", image, model }, 200, headers);
         } catch (error) { return json({ error: "FLUX 이미지 생성에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
       }
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "외부 이미지 Provider는 기본 무료 모드에서 비활성화되어 있습니다." }, 403, headers);
       if (!imageModels.has(model)) return json({ error: "지원하지 않는 이미지 모델입니다." }, 400, headers);
       if (!env.FAL_KEY) return json({ error: "Gemini 이미지 API를 사용하려면 Worker Secret FAL_KEY가 필요합니다." }, 503, headers);
       try {
@@ -153,9 +154,17 @@ export default {
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) {
         return json({ error: "projectId 형식이 올바르지 않습니다." }, 400, headers);
       }
-      if (!message || message.length > 4000) {
-        return json({ error: "메시지는 1~4000자여야 합니다." }, 400, headers);
+      if ((!message && !Array.isArray(body.attachments)) || message.length > 4000) {
+        return json({ error: "메시지는 4000자 이내여야 합니다." }, 400, headers);
       }
+      const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
+      let attachmentBytes = 0;
+      for (const item of attachments) {
+        if (!item || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(item.type) || typeof item.dataUrl !== "string" || !item.dataUrl.startsWith(`data:${item.type};base64,`)) return json({ error: "지원하지 않는 참고 이미지 형식입니다." }, 400, headers);
+        attachmentBytes += Math.ceil(item.dataUrl.length * 0.75);
+        if (attachmentBytes > 12 * 1024 * 1024) return json({ error: "참고 이미지 전체 용량은 12MB까지 가능합니다." }, 413, headers);
+      }
+      if (!message && !attachments.length) return json({ error: "메시지 또는 참고 이미지를 첨부해 주세요." }, 400, headers);
       const sessionId = env.AGENT_SESSIONS.idFromName(projectId);
       const session = env.AGENT_SESSIONS.get(sessionId);
       const response = await session.fetch("https://agent-session/chat", {
@@ -163,6 +172,7 @@ export default {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           message,
+          attachments,
           project: sanitizeProject(body.project),
           reset: Boolean(body.reset)
         })
