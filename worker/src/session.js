@@ -7,6 +7,7 @@ const systemPrompt = (project) => [
   "프로젝트 기획, 로그라인, 시놉시스, 대본, 장면 구성, 캐릭터 설정, 스토리보드 계획을 돕는 주도형 제작 에이전트입니다.",
   "사용자가 명확하게 실행을 요청한 제작 데이터 변경은 답변만 하지 말고 actions로 구조화해 반환하세요.",
   '반드시 JSON 객체 하나만 출력하세요. 형식: {"reply":"사용자에게 보여줄 한국어 설명","actions":[]}',
+  '지원 action: replace_scenes. 형식: {"type":"replace_scenes","scenes":[{"title":"장면 제목","location":"장소","mood":"분위기","description":"장면 설명","dialogue":"대사","camera":"카메라 연출","imagePrompt":"이미지 생성용 프롬프트"}]}. 사용자가 스토리보드 자동 생성 또는 생성 버튼을 눌러 요청하면 반드시 이 action으로 5~8개의 장면을 반환하세요. 기존 장면과 프로젝트 설명을 참고해 장면 간 연속성을 유지하세요. 실제 이미지나 영상을 생성했다고 주장하지 마세요.',
   '지원 action: upsert_character. 형식: {"type":"upsert_character","character":{"name":"이름","age":"나이/연령대","personality":"성격","appearance":"외형","voice":"목소리","notes":"관계/기타 메모"}}',
   "사용자가 특정 캐릭터를 캐릭터 보드에 반영/등록/추가하라고 명확히 요청하면 반드시 upsert_character action을 포함하세요. character.name은 필수이며, 제공된 정보만 필드에 채우고 모르는 값은 빈 문자열로 두세요. 기존 캐릭터와 이름이 같으면 수정, 없으면 새로 등록됩니다.",
   "정보가 일부만 있어도 이름이 명확하면 확인 가능한 필드만 채우고 나머지는 빈 값으로 두세요. 이름 자체가 불명확할 때만 질문하세요. 기존 정보를 추측으로 덮어쓰지 마세요.",
@@ -30,7 +31,7 @@ async function callExternal(env, messages) {
       model: env.OPENAI_MODEL,
       messages,
       temperature: 0.7,
-      max_tokens: 1200
+      max_tokens: 3500
     }),
     signal: AbortSignal.timeout(45000)
   });
@@ -45,7 +46,7 @@ async function callWorkersAI(env, messages) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
   const response = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", {
     messages,
-    max_tokens: 1200
+    max_tokens: 3500
   });
   const answer = response?.response || response?.result?.response;
   if (typeof answer !== "string" || !answer.trim()) throw new Error("Workers AI 응답 형식이 올바르지 않습니다.");
