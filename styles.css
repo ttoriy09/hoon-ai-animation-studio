@@ -329,3 +329,22 @@ input::placeholder,textarea::placeholder{color:#8b9bb2}
   overscroll-behavior:contain;
 }
 .mm-chat-pane .mm-message:last-child{margin-bottom:2px}
+
+
+/* Cinematic ambient lighting for the AI showrunner workspace */
+.mm-chat-pane{isolation:isolate;background:linear-gradient(145deg,#071426 0%,#0b1b32 48%,#09172b 100%)!important}
+.mm-chat-pane:before{
+ z-index:0!important;inset:-35%!important;opacity:.8;
+ background:radial-gradient(ellipse at 18% 28%,rgba(61,151,255,.25),transparent 34%),radial-gradient(ellipse at 82% 22%,rgba(130,93,255,.2),transparent 32%),radial-gradient(ellipse at 58% 82%,rgba(37,198,210,.13),transparent 36%),linear-gradient(125deg,rgba(8,25,48,.08),rgba(27,53,91,.22),rgba(8,25,48,.08))!important;
+ background-size:160% 160%!important;animation:mm-ambient-drift 16s ease-in-out infinite alternate
+}
+.mm-chat-pane:after{z-index:0!important;opacity:.55;filter:drop-shadow(0 0 12px rgba(114,185,255,.45))}
+.mm-chat-pane>.mm-pane-head,.mm-chat-pane>.mm-chat-context,.mm-chat-pane>.mm-chat-messages,.mm-chat-pane>.mm-chat-form{position:relative;z-index:1}
+.mm-chat-pane>.mm-chat-messages{background:linear-gradient(180deg,rgba(5,15,29,.12),rgba(5,15,29,.28))}
+.mm-chat-pane .mm-composer textarea,.mm-chat-pane .mm-composer textarea:focus,.mm-chat-pane .mm-composer textarea:active{color:#f7fbff!important;-webkit-text-fill-color:#f7fbff!important;caret-color:#9bd5ff!important;opacity:1!important}
+.mm-board-actions{display:inline-flex;gap:7px}
+.mm-board-actions button{border:1px solid rgba(117,183,241,.28);border-radius:8px;padding:5px 9px;background:rgba(53,112,168,.15);color:#cce7ff;font-size:9px}
+.mm-board-actions button:first-child{background:linear-gradient(120deg,rgba(69,139,209,.28),rgba(104,100,218,.22));box-shadow:0 0 14px rgba(80,151,226,.12)}
+.mm-board-actions button:disabled{opacity:.6;cursor:wait}
+@keyframes mm-ambient-drift{0%{transform:translate3d(-2%,0,0) scale(1);background-position:0% 20%}50%{transform:translate3d(2%,1%,0) scale(1.04);background-position:100% 80%}100%{transform:translate3d(0,-1%,0) scale(1.02);background-position:20% 100%}}
+@media(prefers-reduced-motion:reduce){.mm-chat-pane:before{animation:none}}
