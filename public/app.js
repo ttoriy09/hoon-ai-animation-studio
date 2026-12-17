@@ -321,10 +321,9 @@ function renderAgent(project) {
     <section class="chat-main-column">
       <div id="agent-work-progress-slot">${agentWorkMarkup()}</div><div class="agent-chat-messages" id="chat-messages">${messages || '<div class="chat-empty-state">메시지를 입력해 대화를 시작하세요.</div>'}<button type="button" class="chat-scroll-bottom" data-chat-scroll-bottom aria-label="채팅 맨 아래로 이동" title="최신 메시지로 이동">↓</button></div>
       <form id="chat-form" class="agent-chat-composer">
-        <div class="chat-composer-attachment-row"><button type="button" class="chat-attach-trigger" data-action="attach-chat-file">＋</button><span>파일 첨부</span><small>텍스트 문서 · 이미지</small></div>
         <div id="chat-pending-files" class="chat-pending-files"></div>
         <input id="chat-attachment-input" type="file" accept=".txt,.md,.json,.csv,.pdf,.png,.jpg,.jpeg,.webp" multiple hidden>
-        <div class="chat-input-row"><textarea name="message" rows="1" maxlength="12000" placeholder="메시지를 입력하세요…" aria-label="AI 에이전트에게 메시지 보내기"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div>
+        <div class="chat-input-row"><button type="button" class="chat-attach-trigger" data-action="attach-chat-file" aria-label="파일 첨부" title="파일 첨부">＋</button><textarea name="message" rows="1" maxlength="12000" placeholder="메시지를 입력하세요…" aria-label="AI 에이전트에게 메시지 보내기"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div>
         <div class="chat-composer-disclaimer"><span>AI가 생성한 결과는 확인 후 프로젝트에 반영하세요.</span><span>Enter 대신 전송 버튼을 눌러주세요.</span></div>
       </form>
     </section>
