@@ -355,3 +355,21 @@ input::placeholder,textarea::placeholder{color:#8b9bb2}
 .agent-approval-card p{margin:9px 0;color:#e8edff;font-size:12px;line-height:1.55}
 .agent-approval-card>small{color:#aebbd8;font-size:10px}
 .agent-approval-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
+/* Restore agreed HOON chat palette: lavender assistant, navy user */
+.mm-chat-pane .mm-message:not(.user) .mm-message-body{
+  background:linear-gradient(145deg,#e8e2ff 0%,#dcd5ff 100%)!important;
+  border-color:rgba(184,168,255,.7)!important;
+  color:#17142a!important;
+  box-shadow:0 8px 24px rgba(5,12,28,.18),inset 0 1px rgba(255,255,255,.72)!important;
+}
+.mm-chat-pane .mm-message:not(.user) .mm-message-body p{
+  color:#211b35!important;
+}
+.mm-chat-pane .mm-message:not(.user) .mm-message-body small{
+  color:#62528d!important;
+}
+.mm-chat-pane .mm-message.user .mm-message-body{
+  background:linear-gradient(145deg,#10294b 0%,#0b1e38 100%)!important;
+  border-color:rgba(91,145,207,.48)!important;
+}
