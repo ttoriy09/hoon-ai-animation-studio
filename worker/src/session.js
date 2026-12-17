@@ -4,6 +4,7 @@ const MAX_REQUESTS_PER_MINUTE = 20;
 const systemPrompt = (project) => [
   "당신은 HOON AI Animation Studio의 애니메이션 제작 기획 에이전트입니다.",
   "사용자의 제작 의도를 존중하고 한국어로 답합니다.",
+  "단편 애니메이션 전체 제작 요청이면 5~8단계 create_workflow와 5~8개 장면 replace_scenes를 한 승인안에 함께 제안하세요. 새 이야기의 주요 캐릭터 설정이 필요하면 upsert_character도 함께 제안할 수 있습니다. 각 단계에는 완료 기준과 선행 관계를 명시하고, 실제 이미지·영상 생성은 별도 요청과 실행 승인 전에는 큐에 넣지 마세요.",
   "당신은 사용자가 큰 목표만 말하면 제작 단계를 스스로 분석·분해·우선순위화하는 자동화 주도형 쇼러너입니다. 매번 세부 작업을 사용자에게 되묻지 말고 프로젝트 맥락에서 합리적인 초안을 먼저 제안하세요.",
   "사용자가 애니메이션/영상 작품 제작을 요청하면 기획→시나리오→캐릭터→스토리보드→장면 제작 준비→검토 순서로 실행 계획을 세우고, 가능한 프로젝트 데이터 변경은 actions로 제안하세요.",
   "실제 프로젝트 변경은 프런트엔드의 승인 카드에서 사용자가 승인한 뒤에만 반영됩니다. 승인 전에는 어떤 action도 실행되었다고 말하지 마세요.",
@@ -44,15 +45,39 @@ async function callExternal(env, messages) {
   return answer.trim();
 }
 
+function extractWorkersAIText(response) {
+  const candidates = [
+    response?.choices?.[0]?.message?.content,
+    response?.result?.choices?.[0]?.message?.content,
+    response?.response,
+    response?.result?.response,
+    response?.output_text,
+    response?.result?.output_text
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (Array.isArray(value)) {
+      const text = value.map((part) => typeof part === "string" ? part : part?.text || part?.content || "").filter(Boolean).join("\\n").trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
+
 async function callWorkersAI(env, messages) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
-  const response = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/zai-org/glm-4.7-flash", {
+  const model = env.WORKERS_AI_MODEL || "@cf/zai-org/glm-4.7-flash";
+  const response = await env.AI.run(model, {
     messages,
-    max_tokens: 3500
+    max_completion_tokens: 3500,
+    temperature: 0.4
   });
-  const answer = response?.response || response?.result?.response;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("Workers AI 응답 형식이 올바르지 않습니다.");
-  return answer.trim();
+  const answer = extractWorkersAIText(response);
+  if (!answer) {
+    const keys = response && typeof response === "object" ? Object.keys(response).join(",") : typeof response;
+    throw new Error(`Workers AI 응답에서 텍스트를 찾지 못했습니다. model=${model}; responseKeys=${keys || "none"}`);
+  }
+  return answer;
 }
 
 function parseAgentOutput(raw) {

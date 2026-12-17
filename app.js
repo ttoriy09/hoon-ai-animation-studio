@@ -8,8 +8,8 @@ const formatDate = (value) => new Intl.DateTimeFormat('ko-KR', { month: 'short',
 
 let projects = [];
 let activeProjectId = localStorage.getItem('hoon-active-project');
-let currentPage = 'home';
-let activeStudioPane = 'board';
+let currentPage = 'agent';
+let activeStudioPane = 'chat';
 let selectedSceneId = null;
 let selectedCharacterId = null;
 let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
@@ -245,6 +245,11 @@ function renderAgent(project) {
   const statusTitle = agentApiStatus === 'online' ? '에이전트 API 연결됨' : agentApiStatus === 'checking' ? '연결 확인 중' : 'API 미연결';
   const statusDescription = agentApiStatus === 'online' ? '프로젝트별 대화 세션 사용 가능' : agentApiStatus === 'checking' ? 'Cloudflare 연결 상태를 확인하고 있어요.' : 'Worker 배포 후 AI 에이전트를 사용할 수 있어요.';
   const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (providerLabel[message.provider] || 'HOON SHOWRUNNER') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
+  const workflow = project?.activeWorkflow;
+  const workflowTasks = workflow?.taskIds?.map((taskId) => project.tasks?.find((task) => task.id === taskId)).filter(Boolean) || [];
+  const workflowDone = workflowTasks.filter((task) => task.status === 'done').length;
+  const workflowCurrent = workflowTasks.find((task) => !['done', 'cancelled'].includes(task.status));
+  const workflowPanel = workflowTasks.length ? `<section class="mm-workflow-panel"><div class="mm-workflow-top"><div><span class="eyebrow">SHORT FILM WORKFLOW</span><b>${escapeHtml(workflow.title || '단편 애니메이션 제작')}</b></div><span>${workflowDone}/${workflowTasks.length} 완료</span></div><div class="mm-workflow-track"><i style="width:${Math.round(workflowDone / workflowTasks.length * 100)}%"></i></div><div class="mm-workflow-current">${workflowCurrent ? `다음 단계 · ${escapeHtml(workflowCurrent.title)}` : '등록된 제작 단계가 모두 완료됐어요.'}</div></section>` : '';
   const pendingPlans = Array.isArray(project?.pendingAgentApprovals) ? project.pendingAgentApprovals : [];
   const approvalCards = pendingPlans.map((plan) => `<article class="agent-approval-card"><div class="agent-approval-heading"><span>✦ 승인 대기 중</span><b>${escapeHtml(plan.title || 'AI 제작 계획')}</b></div><p>${escapeHtml(plan.summary || 'AI가 준비한 제작 변경사항을 확인해 주세요.')}</p><small>${(plan.actions || []).length}개 작업 제안 · 승인 전에는 프로젝트 데이터가 변경되지 않습니다.</small><div class="agent-approval-actions"><button class="button button-quiet button-small" data-reject-agent-plan="${escapeHtml(plan.id)}">거절</button><button class="button button-primary button-small" data-approve-agent-plan="${escapeHtml(plan.id)}">✓ 승인하고 반영</button></div></article>`).join('');
   const sceneList = scenes.map((scene, i) => `<button class="mm-scene-row ${scene.id === selected?.id ? 'active' : ''}" data-select-scene="${escapeHtml(scene.id)}"><span class="mm-scene-thumb"><i>${String(i + 1).padStart(2, '0')}</i><b>✦</b></span><span class="mm-scene-copy"><b>${escapeHtml(scene.title || `장면 ${i + 1}`)}</b><small>${escapeHtml(scene.location || scene.mood || '장소 미설정')}</small></span><span class="mm-scene-time">${escapeHtml(scene.duration || '—')}</span></button>`).join('');
@@ -253,6 +258,7 @@ function renderAgent(project) {
   if (!project) return `${pageHeader('AI FILM WORKSPACE', '제작 스튜디오', '프로젝트를 선택하면 스토리보드와 AI 제작 어시스턴트가 열립니다.', '<button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button>')}<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>`;
   return `<div class="mm-studio">
     <header class="mm-studio-top"><div class="mm-title-block"><span class="eyebrow">HOON AI · CREATIVE PRODUCTION SUITE</span><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(project.genre || '장르 미정')} <i>·</i> ${escapeHtml(project.ratio || '16:9')} <i>·</i> ${scenes.length}개 장면</p></div><div class="mm-top-controls"><span class="mm-save-indicator"><i></i> 자동 저장</span><button class="button button-quiet button-small" data-page="story">대본 편집</button><button class="button button-primary button-small" data-action="add-scene">＋ 장면 추가</button></div></header>
+    ${workflowPanel}
     <nav class="mm-mobile-tabs" aria-label="스튜디오 패널"><button data-pane="board" class="${activeStudioPane === 'board' ? 'active' : ''}">스토리보드</button><button data-pane="preview" class="${activeStudioPane === 'preview' ? 'active' : ''}">미리보기</button><button data-pane="chat" class="${activeStudioPane === 'chat' ? 'active' : ''}">AI 어시스턴트</button></nav>
     <div class="mm-studio-grid">
       <aside class="mm-pane mm-left-pane ${activeStudioPane === 'board' ? 'is-active' : ''}" data-studio-panel="board"><div class="mm-pane-head"><div><span class="eyebrow">PROJECT CONTENT</span><h2>스토리보드</h2></div><span class="count">${scenes.length}</span></div><div class="mm-section-label">SCENES <span class="mm-board-actions"><button data-action="generate-storyboard">✦ AI 생성</button><button data-action="add-scene">＋ 추가</button></span></div><div class="mm-scene-list">${sceneList || '<div class="mm-empty">장면을 추가해 제작을 시작하세요.</div>'}</div><div class="mm-cast-section"><div class="mm-section-label">CHARACTER BOARD <button data-page="characters">관리 ↗</button></div><div class="mm-cast-list">${cast || '<span class="mm-empty">등록된 캐릭터가 없습니다.</span>'}</div></div><div class="mm-left-foot"><span>PROJECT DATA</span><b>${escapeHtml(project.style || '제작 스타일 미설정')}</b></div></aside>
@@ -482,9 +488,15 @@ async function applyAgentActions(actions, project) {
     }
     if (action.type === 'create_workflow' && Array.isArray(action.tasks)) {
       project.tasks ||= [];
-      const additions = action.tasks.slice(0, 10).filter((task) => task && typeof task.title === 'string' && task.title.trim()).map((task) => ({ id: id(), title: task.title.trim().slice(0, 120), kind: String(task.kind || '기획').slice(0, 40), status: 'queued', progress: 0, note: String(task.note || 'AI가 제안한 제작 단계').slice(0, 500), updatedAt: now() }));
+      const workflowId = id();
+      const workflowTitle = String(action.title || '단편 애니메이션 제작 워크플로').slice(0, 100);
+      const planned = action.tasks.slice(0, 10).filter((task) => task && typeof task.title === 'string' && task.title.trim());
+      const additions = planned.map((task, index) => ({ id: id(), workflowId, workflowTitle, sequence: index + 1, totalSteps: planned.length, title: task.title.trim().slice(0, 120), kind: String(task.kind || '기획').slice(0, 40), status: 'queued', progress: 0, note: String(task.note || 'AI가 제안한 제작 단계').slice(0, 500), updatedAt: now() }));
       project.tasks.push(...additions);
-      if (additions.length) applied.push(`제작 단계 ${additions.length}개`);
+      if (additions.length) {
+        project.activeWorkflow = { id: workflowId, title: workflowTitle, taskIds: additions.map((task) => task.id), status: 'active', createdAt: now() };
+        applied.push(`제작 워크플로 ${additions.length}단계`);
+      }
       continue;
     }
     if (action.type === 'queue_media_generation') {
@@ -517,12 +529,7 @@ async function applyAgentActions(actions, project) {
     project.tasks ||= []; project.tasks.unshift({ id:id(), title:`캐릭터 보드: ${name}`, kind:'캐릭터', status:'ready', progress:0, note:'승인된 캐릭터 설정을 반영했습니다. 감독 검토가 필요합니다.', updatedAt:now() });
     applied.push(name);
   }
-  if (!applied.length) return [];
-  const uniqueNames = [...new Set(applied)];
-  const saved = await persist(project);
-  if (!saved) throw new Error('캐릭터 데이터 저장에 실패했습니다. 저장 공간을 확인해 주세요.');
-  toast(`승인한 변경사항을 작업 큐와 프로젝트에 반영했어요: ${uniqueNames.join(', ')}`);
-  return uniqueNames;
+  return [...new Set(applied)];
 }
 
 async function approveAgentPlan(planId) {
@@ -618,7 +625,7 @@ async function sendChat(message) {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || `에이전트 API 오류(${response.status})`);
-    agentApiStatus = 'online';
+    agentApiStatus = result.provider && result.provider !== 'none' ? 'online' : 'offline';
     agentApiProvider = result.provider || 'none';
     const proposed = Array.isArray(result.actions) ? result.actions : [];
     const queued = proposed.length ? queueAgentApproval(project, proposed, 'AI 제작 실행안', result.reply || 'AI가 프로젝트 변경사항을 제안했습니다.') : false;
@@ -656,7 +663,7 @@ app.addEventListener('click', async (event) => {
   const action = button.dataset.action;
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
-  if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'projects'; void loadChatHistory(activeProjectId, { renderAfter: false }); render(); }
+  if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'agent'; activeStudioPane = 'chat'; void loadChatHistory(activeProjectId); render(); }
   if (action === 'generate-storyboard') { await generateStoryboard(); return; }
   if (action === 'add-scene') addScene();
   if (action === 'add-character') addCharacter();
@@ -751,8 +758,8 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
     render();
-    void loadChatHistory(activeProject()?.id, { renderAfter: false });
-    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
+    void loadChatHistory(activeProject()?.id);
+    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok && Boolean(health.providers?.external || health.providers?.workersAI) ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {
