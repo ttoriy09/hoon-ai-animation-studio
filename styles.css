@@ -105,7 +105,7 @@ body{background:radial-gradient(ellipse at 72% -18%,rgba(117,75,43,.17),transpar
 .mm-suggestions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
 .mm-suggestions button{border:1px solid #38343a;background:#1c1d22;border-radius:20px;padding:5px 7px;font-size:7px;color:#c7b18d}
 .mm-composer{display:flex;align-items:flex-end;gap:7px;padding:7px;border:1px solid #4a4033;background:#0e1116;border-radius:9px}
-.mm-composer textarea{flex:1;min-width:0;resize:vertical;border:0;outline:0;background:transparent;color:#f0e8dc;font-size:10px;line-height:1.5;padding:5px;box-shadow:none}
+.mm-composer textarea{flex:1;min-width:0;resize:vertical;border:0;outline:0;background:transparent;color:#fff;caret-color:#fff;font-size:10px;line-height:1.5;padding:5px;box-shadow:none}
 .mm-composer textarea:focus{outline:none}
 .mm-composer button{width:31px;height:31px;border:0;border-radius:7px;background:linear-gradient(145deg,#e8b968,#b77b35);color:#21180e;font-size:18px;font-weight:800}
 .mm-composer-foot{display:flex;justify-content:space-between;gap:5px;color:#747b87;font-size:7px;margin:7px 2px 0}
@@ -160,3 +160,14 @@ body{background:radial-gradient(ellipse at 72% -18%,rgba(117,75,43,.17),transpar
 .media-placeholder{display:grid;place-items:center;min-height:95px;color:var(--muted);font-size:10px;text-align:center}
 .media-error{color:#e58b82}.media-footnote{font-size:10px;line-height:1.7;color:var(--muted);padding:12px 3px}
 @media(max-width:760px){.media-grid{grid-template-columns:1fr}.media-panel{padding:14px}.media-panel h2{font-size:16px}}
+
+/* Chat readability and editable canvas character board */
+.mm-composer textarea,.mm-composer textarea:focus,.mm-composer textarea:active{color:#fff!important;-webkit-text-fill-color:#fff;caret-color:#fff}
+.mm-composer textarea::placeholder{color:#8b929e;-webkit-text-fill-color:#8b929e;opacity:1}
+.mm-cast-list{max-height:245px;overflow-y:auto}
+.mm-cast-chip{max-width:100%;min-width:0}
+.mm-cast-chip b{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-cast-chip button{border:0;background:transparent;color:#d7a75d;font-size:8px;padding:2px 3px}
+.mm-cast-chip button:last-child{color:#d98b83;font-size:12px}
+.character-card-selected{border-color:#d7a75d!important;box-shadow:0 0 0 1px rgba(215,167,93,.18)}
+.character-details label input,.character-details label textarea{color:#fff}
