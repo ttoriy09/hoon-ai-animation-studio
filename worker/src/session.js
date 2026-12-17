@@ -54,7 +54,7 @@ async function callWorkersAI(env, messages) {
 
 function parseAgentOutput(raw) {
   const text = String(raw || '').trim();
-  const candidates = [text, text.replace(/^\`\`\`(?:json)?\\s*/i, '').replace(/\\s*\`\`\`$/, '')];
+  const candidates = [text, text.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '')];
   for (const candidate of candidates) {
     try {
       const parsed = JSON.parse(candidate);
