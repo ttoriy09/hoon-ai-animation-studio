@@ -321,7 +321,7 @@ async function checkSceneVideo() {
   } catch (error) { if (target) target.innerHTML = '<p class="media-error">' + escapeHtml(error.message) + '</p><button class="button button-quiet" data-action="check-video">다시 시도</button>'; toast(error.message, 'error'); }
 }
 
-async async function applyAgentActions(actions, project) {
+async function applyAgentActions(actions, project) {
   if (!Array.isArray(actions) || !project) return [];
   const applied = [];
   for (const action of actions.slice(0, 10)) {
