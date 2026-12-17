@@ -280,3 +280,20 @@ input::placeholder,textarea::placeholder{color:#8b9bb2}
 @keyframes mm-message-enter{from{opacity:.35;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.mm-message{animation:none}}
 @media(max-width:760px){.mm-chat-pane:after{top:65px;right:12px;font-size:18px}.mm-chat-pane>.mm-pane-head:after{font-size:6px;right:10px}.mm-chat-messages{scroll-padding-bottom:18px}}
+
+
+/* Ensure typed chat text stays bright on the dark composer */
+.mm-chat-pane .mm-composer textarea,
+.mm-chat-pane .mm-composer textarea:focus,
+.mm-chat-pane .mm-composer textarea:active{
+  color:#f4f8ff!important;
+  -webkit-text-fill-color:#f4f8ff!important;
+  caret-color:#8fd0ff!important;
+  opacity:1!important;
+  text-shadow:0 0 10px rgba(164,211,255,.08);
+}
+.mm-chat-pane .mm-composer textarea::placeholder{
+  color:#a9bdd6!important;
+  -webkit-text-fill-color:#a9bdd6!important;
+  opacity:1!important;
+}
