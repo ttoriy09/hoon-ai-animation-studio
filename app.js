@@ -13,6 +13,8 @@ let activeStudioPane = 'board';
 let selectedSceneId = null;
 let selectedCharacterId = null;
 let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
+let chatProjectId = null;
+let historyLoadToken = 0;
 let agentApiStatus = 'checking';
 let agentApiProvider = '확인 중';
 let mediaProviders = { image: false, video: false };
@@ -102,18 +104,41 @@ function projectCard(project) {
 function taskRow(task, compact = false) {
   return `<div class="task-row ${compact ? 'compact' : ''}"><span class="task-icon">${task.kind === '이미지 생성' ? '▧' : task.kind === '시나리오' ? '▤' : '✦'}</span><span class="task-copy"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · ${escapeHtml(task.note || '')}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span></div>`;
 }
+function scrollChatToLatest(behavior = 'auto') {
+  const messages = document.querySelector('#chat-messages');
+  if (!messages) return;
+  const scroll = () => { messages.scrollTop = messages.scrollHeight; };
+  scroll();
+  requestAnimationFrame(scroll);
+  requestAnimationFrame(() => requestAnimationFrame(scroll));
+  if (behavior === 'smooth') messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
+}
+
+async function loadChatHistory(projectId, { renderAfter = true } = {}) {
+  if (!projectId) return;
+  const token = ++historyLoadToken;
+  try {
+    const response = await fetch(`/api/agent/history?projectId=${encodeURIComponent(projectId)}`, { cache: 'no-store' });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (token !== historyLoadToken || activeProject()?.id !== projectId) return;
+    chat = Array.isArray(data.messages) && data.messages.length
+      ? data.messages.map((item) => ({ role: item.role, text: item.content || '', provider: item.provider || 'none' }))
+      : [{ role: 'assistant', text: '안녕하세요. 프로젝트 제작을 도와드릴게요.' }];
+    chatProjectId = projectId;
+    if (renderAfter && currentPage === 'agent') { render(); scrollChatToLatest(); }
+  } catch (error) {
+    console.warn('Chat history could not be loaded:', error);
+  }
+}
+
 function render() {
   const project = activeProject();
   const nav = navItems.map(([key, icon, label]) => `<button class="nav-link ${currentPage === key ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}${key === 'queue' && project?.tasks?.some((task) => ['queued', 'blocked', 'failed'].includes(task.status)) ? '<i class="nav-dot"></i>' : ''}</button>`).join('');
   const content = currentPage === 'home' ? renderHome(project) : currentPage === 'projects' ? renderProjects(project) : currentPage === 'story' ? renderStory(project) : currentPage === 'characters' ? renderCharacters(project) : currentPage === 'queue' ? renderQueue(project) : currentPage === 'media' ? renderMedia(project) : currentPage === 'agent' ? renderAgent(project) : renderSettings();
   app.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#home" data-page="home"><span class="brand-mark">H<span>✦</span></span><span><b>HOON</b><small>ANIMATION STUDIO</small></span></a><div class="workspace-label">WORKSPACE</div><div class="project-switcher"><span class="switcher-dot"></span><span><b>${escapeHtml(project?.title || '프로젝트 선택')}</b><small>로컬 프로젝트</small></span><button aria-label="프로젝트 목록" data-page="projects">⌄</button></div><nav>${nav}</nav><div class="sidebar-bottom"><div class="offline-card"><span class="offline-light"></span><span><b>오프라인 우선 모드</b><small>프로젝트는 이 기기에 저장돼요</small></span></div><button class="nav-link" data-page="settings"><span class="nav-icon">⚙</span>설정</button><div class="profile"><span class="avatar">감</span><span><b>감독 워크스페이스</b><small>로컬 작업공간</small></span><span class="more">···</span></div></div></aside><main class="main-area"><header class="topbar"><div class="breadcrumbs"><span>HOON Studio</span><span>/</span><b>${navItems.find(([key]) => key === currentPage)?.[2] || '대시보드'}</b></div><div class="top-actions"><span class="connection"><i></i><span data-network>확인 중</span></span><span class="save-status"><i>✓</i><span data-save-state>모든 변경사항이 기기에 저장됩니다</span></span><button class="icon-button" data-action="import" title="프로젝트 가져오기">⇧</button><button class="button button-primary button-small" data-action="new-project"><span>＋</span> 새 프로젝트</button></div></header><div class="page-content">${content}</div><footer class="footer-note"><span>HOON Studio · 로컬 제작 공간</span><span>AI 생성 · 미연결 <b>실제 모델 실행 없음</b></span></footer></main></div><input id="import-file" type="file" accept="application/json,.json" hidden /><div id="toast" role="status" class="toast"></div><dialog id="project-dialog" class="modal"><form id="project-form"><div class="modal-heading"><span class="eyebrow">새로운 시작</span><button type="button" class="icon-button" data-action="close-modal">×</button></div><h2>새 프로젝트 만들기</h2><p class="muted">프로젝트 정보는 이 기기에 저장되며 오프라인에서도 수정할 수 있어요.</p><label>작품 제목<input name="title" required maxlength="80" placeholder="예: 별빛을 배달하는 토끼" /></label><label>한 줄 소개<textarea name="description" rows="3" placeholder="어떤 이야기를 만들고 싶나요?"></textarea></label><div class="form-row"><label>장르<input name="genre" placeholder="판타지 · 어드벤처" /></label><label>러닝타임(분)<input name="runtime" type="number" min="1" value="10" /></label></div><label>화면 비율<select name="ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>2.39:1</option></select></label><div class="modal-actions"><button type="button" class="button button-quiet" data-action="close-modal">취소</button><button class="button button-primary" type="submit">프로젝트 만들기 <span>→</span></button></div></form></dialog>`;
   updateNetwork();
-  if (currentPage === 'agent') {
-    requestAnimationFrame(() => {
-      const messages = document.querySelector('#chat-messages');
-      if (messages) messages.scrollTop = messages.scrollHeight;
-    });
-  }
+  if (currentPage === 'agent') scrollChatToLatest();
 }
 function pageHeader(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
@@ -156,7 +181,7 @@ function renderAgent(project) {
   const statusDescription = agentApiStatus === 'online' ? '프로젝트별 대화 세션 사용 가능' : agentApiStatus === 'checking' ? 'Cloudflare 연결 상태를 확인하고 있어요.' : 'Worker 배포 후 AI 에이전트를 사용할 수 있어요.';
   const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (providerLabel[message.provider] || 'HOON SHOWRUNNER') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
   const sceneList = scenes.map((scene, i) => `<button class="mm-scene-row ${scene.id === selected?.id ? 'active' : ''}" data-select-scene="${escapeHtml(scene.id)}"><span class="mm-scene-thumb"><i>${String(i + 1).padStart(2, '0')}</i><b>✦</b></span><span class="mm-scene-copy"><b>${escapeHtml(scene.title || `장면 ${i + 1}`)}</b><small>${escapeHtml(scene.location || scene.mood || '장소 미설정')}</small></span><span class="mm-scene-time">${escapeHtml(scene.duration || '—')}</span></button>`).join('');
-  const cast = characters.map((character) => `<div class="mm-cast-chip"><span>${escapeHtml((character.name || '?').slice(0,1))}</span><b>${escapeHtml(character.name)}</b><button type="button" data-action="edit-character" data-id="${escapeHtml(character.id)}" aria-label="${escapeHtml(character.name)} 수정">수정</button><button type="button" data-action="delete-character" data-id="${escapeHtml(character.id)}" aria-label="${escapeHtml(character.name)} 삭제">×</button></div>`).join('');
+  const cast = characters.map((character) => `<article class="mm-cast-card"><span class="mm-cast-avatar">${escapeHtml((character.name || '?').slice(0,1))}</span><div class="mm-cast-copy"><b>${escapeHtml(character.name || '이름 미정')}</b><small>${escapeHtml(character.age || '연령 미정')} · ${escapeHtml(character.personality || '성격 미설정')}</small></div><div class="mm-cast-actions"><button type="button" data-action="edit-character" data-id="${escapeHtml(character.id)}">수정</button><button type="button" data-action="delete-character" data-id="${escapeHtml(character.id)}" aria-label="${escapeHtml(character.name)} 삭제">삭제</button></div></article>`).join('');
   const chatPanel = `<section class="mm-pane mm-chat-pane ${activeStudioPane === 'chat' ? 'is-active' : ''}" data-studio-panel="chat"><div class="mm-pane-head"><div><span class="eyebrow">AI SHOWRUNNER</span><h2>제작 어시스턴트</h2></div><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? 'ONLINE' : agentApiStatus === 'checking' ? 'CHECKING' : 'OFFLINE'}</span></div><div class="mm-chat-context"><span class="mm-context-orb">✳</span><div><b>${escapeHtml(project?.title || '프로젝트 미선택')}</b><small>${escapeHtml(statusDescription)}</small></div></div><div class="mm-chat-messages" id="chat-messages">${messages}</div><form id="chat-form" class="mm-chat-form"><div class="mm-suggestions"><button type="button" data-command="현재 프로젝트의 전체 스토리 구조를 분석하고 개선점을 제안해 줘.">스토리 분석</button><button type="button" data-command="첫 번째 장면의 대본과 카메라 연출을 구체화해 줘.">장면 구체화</button><button type="button" data-command="캐릭터 설정의 일관성을 점검해 줘.">캐릭터 점검</button></div><div class="mm-composer"><textarea name="message" rows="2" placeholder="작품에 관해 무엇이든 요청하세요..." aria-label="AI 에이전트 메시지"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div><div class="mm-composer-foot"><span>✦ 프로젝트 맥락을 참고해 답변합니다</span><span>Enter ↵</span></div></form></section>`;
   if (!project) return `${pageHeader('AI FILM WORKSPACE', '제작 스튜디오', '프로젝트를 선택하면 스토리보드와 AI 제작 어시스턴트가 열립니다.', '<button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button>')}<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>`;
   return `<div class="mm-studio">
@@ -339,50 +364,41 @@ async function applyAgentActions(actions, project) {
     if (!existing) project.characters.push(target);
     applied.push(name);
   }
-  if (applied.length) {
-    const uniqueNames = [...new Set(applied)];
-    const saved = await persist(project);
-    render();
-    if (!saved) return [];
-    toast(`캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
-    return uniqueNames;
-  }
-  return [];
+  if (!applied.length) return [];
+  const uniqueNames = [...new Set(applied)];
+  const saved = await persist(project);
+  if (!saved) throw new Error('캐릭터 데이터 저장에 실패했습니다. 저장 공간을 확인해 주세요.');
+  toast(`캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
+  return uniqueNames;
 }
 
 async function sendChat(message) {
   const text = String(message || '').trim();
   if (!text) return;
+  const project = activeProject();
+  if (!project) { toast('먼저 프로젝트를 선택해 주세요.', 'error'); return; }
+  if (chatProjectId !== project.id) await loadChatHistory(project.id, { renderAfter: false });
+  historyLoadToken++;
   chat.push({ role: 'user', text });
   chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
   render();
-  const scrollChat = () => document.querySelector('#chat-messages')?.scrollTo({ top: 99999, behavior: 'smooth' });
-  scrollChat();
+  scrollChatToLatest('smooth');
   const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
   if (isLocalCommand) {
     chat.pop();
     chat.push({ role: 'assistant', text: localCommand(text), provider: 'none' });
     render();
-    scrollChat();
+    scrollChatToLatest('smooth');
     return;
   }
   try {
-    const project = activeProject();
-    if (!project) throw new Error('먼저 프로젝트를 선택하거나 새로 만들어 주세요.');
     const response = await fetch('/api/agent/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         projectId: project.id,
         message: text,
-        project: {
-          title: project.title,
-          description: project.description,
-          genre: project.genre,
-          style: project.style,
-          scenes: project.scenes || [],
-          characters: project.characters || []
-        }
+        project: { title: project.title, description: project.description, genre: project.genre, style: project.style, scenes: project.scenes || [], characters: project.characters || [] }
       })
     });
     const result = await response.json().catch(() => ({}));
@@ -390,24 +406,24 @@ async function sendChat(message) {
     agentApiStatus = 'online';
     agentApiProvider = result.provider || 'none';
     const applied = await applyAgentActions(result.actions, project);
-    chat.pop();
-    const replyText = String(result.reply || '응답이 비어 있습니다.');
-    const actionNote = applied.length
-      ? `\\n\\n✓ 캐릭터 보드에 반영했어요: ${applied.join(', ')}`
-      : '';
-    chat.push({ role: 'assistant', text: replyText + actionNote, provider: result.provider || 'none' });
+    const history = Array.isArray(result.history) ? result.history : [];
+    chat = history.length
+      ? history.map((item) => ({ role: item.role, text: item.content || '', provider: item.provider || result.provider || 'none' }))
+      : [...chat.slice(0, -2), { role: 'user', text }, { role: 'assistant', text: String(result.reply || '응답이 비어 있습니다.'), provider: result.provider || 'none' }];
+    const last = chat[chat.length - 1];
+    if (last?.role === 'assistant' && applied.length) last.text += `\\n\\n✓ 캐릭터 보드에 반영했어요: ${applied.join(', ')}`;
+    chatProjectId = project.id;
   } catch (error) {
     chat.pop();
-    const reply = `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
-    chat.push({ role: 'assistant', text: reply, provider: 'error' });
+    chat.push({ role: 'assistant', text: `요청을 처리하지 못했습니다. ${error.message}`, provider: 'error' });
   }
   render();
-  scrollChat();
+  scrollChatToLatest('smooth');
 }
 
 app.addEventListener('click', async (event) => {
   const pageButton = event.target.closest('[data-page]');
-  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; render(); return; }
+  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; if (currentPage === 'agent') void loadChatHistory(activeProject()?.id); render(); return; }
   const paneButton = event.target.closest('[data-pane]');
   if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); return; }
   const sceneButton = event.target.closest('[data-select-scene]');
@@ -419,7 +435,7 @@ app.addEventListener('click', async (event) => {
   const action = button.dataset.action;
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
-  if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); currentPage = 'projects'; render(); }
+  if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'projects'; void loadChatHistory(activeProjectId, { renderAfter: false }); render(); }
   if (action === 'add-scene') addScene();
   if (action === 'add-character') addCharacter();
   if (action === 'add-task') addTask();
@@ -508,7 +524,8 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
     render();
-    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; const project = activeProject(); if (project) fetch(`/api/agent/history?projectId=${encodeURIComponent(project.id)}`).then((response) => response.ok ? response.json() : Promise.reject(new Error('history unavailable'))).then((data) => { if (Array.isArray(data.messages) && data.messages.length) { chat = data.messages.map((item) => ({ role: item.role, text: item.content, provider: item.provider })); if (currentPage === 'agent') render(); } }).catch(() => {}); if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
+    void loadChatHistory(activeProject()?.id, { renderAfter: false });
+    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {
