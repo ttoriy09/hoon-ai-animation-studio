@@ -107,11 +107,15 @@ function taskRow(task, compact = false) {
 function scrollChatToLatest(behavior = 'auto') {
   const messages = document.querySelector('#chat-messages');
   if (!messages) return;
-  const scroll = () => { messages.scrollTop = messages.scrollHeight; };
+  const scroll = () => {
+    const latest = messages.lastElementChild;
+    messages.scrollTop = messages.scrollHeight;
+    if (latest) messages.scrollTop = Math.max(messages.scrollTop, latest.offsetTop + latest.offsetHeight - messages.clientHeight + 20);
+  };
   scroll();
   requestAnimationFrame(scroll);
   requestAnimationFrame(() => requestAnimationFrame(scroll));
-  if (behavior === 'smooth') messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
+  if (behavior === 'smooth') requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' }));
 }
 
 async function loadChatHistory(projectId, { renderAfter = true } = {}) {
@@ -423,9 +427,9 @@ async function sendChat(message) {
 
 app.addEventListener('click', async (event) => {
   const pageButton = event.target.closest('[data-page]');
-  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; if (currentPage === 'agent') void loadChatHistory(activeProject()?.id); render(); return; }
+  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; if (currentPage === 'agent') { await loadChatHistory(activeProject()?.id, { renderAfter: false }); render(); scrollChatToLatest(); } else { render(); } return; }
   const paneButton = event.target.closest('[data-pane]');
-  if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); return; }
+  if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); if (activeStudioPane === 'chat') scrollChatToLatest(); return; }
   const sceneButton = event.target.closest('[data-select-scene]');
   if (sceneButton) { selectedSceneId = sceneButton.dataset.selectScene; render(); return; }
   const command = event.target.closest('[data-command]');
