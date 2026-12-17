@@ -153,9 +153,17 @@ export default {
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(projectId)) {
         return json({ error: "projectId 형식이 올바르지 않습니다." }, 400, headers);
       }
-      if (!message || message.length > 4000) {
-        return json({ error: "메시지는 1~4000자여야 합니다." }, 400, headers);
+      if ((!message && !Array.isArray(body.attachments)) || message.length > 4000) {
+        return json({ error: "메시지는 4000자 이내여야 합니다." }, 400, headers);
       }
+      const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
+      let attachmentBytes = 0;
+      for (const item of attachments) {
+        if (!item || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(item.type) || typeof item.dataUrl !== "string" || !item.dataUrl.startsWith(`data:${item.type};base64,`)) return json({ error: "지원하지 않는 참고 이미지 형식입니다." }, 400, headers);
+        attachmentBytes += Math.ceil(item.dataUrl.length * 0.75);
+        if (attachmentBytes > 12 * 1024 * 1024) return json({ error: "참고 이미지 전체 용량은 12MB까지 가능합니다." }, 413, headers);
+      }
+      if (!message && !attachments.length) return json({ error: "메시지 또는 참고 이미지를 첨부해 주세요." }, 400, headers);
       const sessionId = env.AGENT_SESSIONS.idFromName(projectId);
       const session = env.AGENT_SESSIONS.get(sessionId);
       const response = await session.fetch("https://agent-session/chat", {
@@ -163,6 +171,7 @@ export default {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           message,
+          attachments,
           project: sanitizeProject(body.project),
           reset: Boolean(body.reset)
         })
