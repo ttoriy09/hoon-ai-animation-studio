@@ -195,10 +195,13 @@ function sanitizeProject(project) {
     genre: pick(project.genre, 100),
     style: pick(project.style, 200),
     scenes: Array.isArray(project.scenes) ? project.scenes.slice(0, 30).map((scene) => ({
+      id: pick(scene?.id, 100),
       title: pick(scene?.title, 120),
       description: pick(scene?.description, 600),
       dialogue: pick(scene?.dialogue, 600),
-      location: pick(scene?.location, 120)
+      location: pick(scene?.location, 120),
+      camera: pick(scene?.camera, 300),
+      imagePrompt: pick(scene?.imagePrompt, 1200)
     })) : [],
     characters: Array.isArray(project.characters) ? project.characters.slice(0, 20).map((character) => ({
       name: pick(character?.name, 80),
