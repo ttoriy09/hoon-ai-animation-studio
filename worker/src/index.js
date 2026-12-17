@@ -41,8 +41,8 @@ export default {
 
     const imageModels = new Set(["fal-ai/gemini-3.1-flash-image-preview"]);
     const videoModels = new Set([
-      "bytedance/seedance-2.0/us/text-to-video",
-      "bytedance/seedance-2.0/us/image-to-video",
+      "bytedance/seedance-2.0/text-to-video",
+      "bytedance/seedance-2.0/image-to-video",
       "fal-ai/ltx-video",
       "fal-ai/ltx-video/image-to-video"
     ]);
@@ -99,10 +99,10 @@ export default {
       let body;try{body=await request.json();}catch{return json({error:"올바른 JSON 요청이 아닙니다."},400,headers);}
       const prompt=String(body.prompt||"").trim();
       if(!prompt||prompt.length>1800)return json({error:"영상 프롬프트는 1~1800자여야 합니다."},400,headers);
-      const requestedModel=String(body.model||"bytedance/seedance-2.0/us/text-to-video");
+      const requestedModel=String(body.model||"bytedance/seedance-2.0/text-to-video");
       const hasImage=typeof body.imageUrl==="string"&&/^https:\/\//i.test(body.imageUrl);
       let model=requestedModel;
-      if(requestedModel==="bytedance/seedance-2.0/us/text-to-video"&&hasImage)model="bytedance/seedance-2.0/us/image-to-video";
+      if(requestedModel==="bytedance/seedance-2.0/text-to-video"&&hasImage)model="bytedance/seedance-2.0/image-to-video";
       if(requestedModel==="fal-ai/ltx-video"&&hasImage)model="fal-ai/ltx-video/image-to-video";
       if(!videoModels.has(model))return json({error:"지원하지 않는 영상 모델입니다."},400,headers);
       try{
@@ -110,7 +110,7 @@ export default {
         const resolution=String(body.resolution||"720p");
         let input;
         if(model.startsWith("bytedance/seedance-2.0/")) {
-          input={prompt,duration,resolution};
+          input={prompt,duration,resolution,aspect_ratio:String(body.aspectRatio||"16:9"),generate_audio:Boolean(body.generateAudio)};
           if(hasImage)input.image_url=body.imageUrl;
         } else {
           input={prompt,num_inference_steps:30,guidance_scale:3,enable_safety_checker:true};
@@ -127,7 +127,7 @@ export default {
     const videoMatch=url.pathname.startsWith("/api/media/video/")?url.pathname.slice("/api/media/video/".length).match(/^([a-zA-Z0-9_-]{8,160})$/):null;
     if(videoMatch&&request.method==="GET"){
       if(env.MEDIA_GENERATION_ENABLED!=="true"||!env.FAL_KEY)return json({error:"영상 Provider 설정이 필요합니다."},503,headers);
-      const model=String(url.searchParams.get("model")||"bytedance/seedance-2.0/us/text-to-video");
+      const model=String(url.searchParams.get("model")||"bytedance/seedance-2.0/text-to-video");
       if(!videoModels.has(model))return json({error:"지원하지 않는 영상 모델입니다."},400,headers);
       const base="https://queue.fal.run/"+model+"/requests/"+videoMatch[1];
       try{
