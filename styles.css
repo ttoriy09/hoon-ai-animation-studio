@@ -297,3 +297,35 @@ input::placeholder,textarea::placeholder{color:#8b9bb2}
   -webkit-text-fill-color:#a9bdd6!important;
   opacity:1!important;
 }
+
+
+/* Final chat composer contrast + newest-message anchoring */
+.mm-chat-pane .mm-composer textarea,
+.mm-chat-pane .mm-composer textarea:focus,
+.mm-chat-pane .mm-composer textarea:active,
+.mm-chat-pane .mm-composer textarea:focus-visible{
+  color:#f5f9ff!important;
+  -webkit-text-fill-color:#f5f9ff!important;
+  caret-color:#8fd0ff!important;
+  opacity:1!important;
+  filter:none!important;
+  text-shadow:0 0 10px rgba(164,211,255,.1);
+  font-weight:500!important;
+  color-scheme:dark;
+}
+.mm-chat-pane .mm-composer textarea::placeholder{
+  color:#a9bdd6!important;
+  -webkit-text-fill-color:#a9bdd6!important;
+  opacity:1!important;
+  font-weight:400!important;
+}
+.mm-chat-pane .mm-chat-messages{
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+  overflow-y:auto!important;
+  overflow-anchor:none;
+  scroll-behavior:auto;
+  overscroll-behavior:contain;
+}
+.mm-chat-pane .mm-message:last-child{margin-bottom:2px}
