@@ -105,6 +105,7 @@ export default {
       if(requestedModel==="bytedance/seedance-2.0/text-to-video"&&hasImage)model="bytedance/seedance-2.0/image-to-video";
       if(requestedModel==="fal-ai/ltx-video"&&hasImage)model="fal-ai/ltx-video/image-to-video";
       if(!videoModels.has(model))return json({error:"지원하지 않는 영상 모델입니다."},400,headers);
+      if(model.endsWith("/image-to-video")&&!hasImage)return json({error:"이미지→영상 모델에는 공개 HTTPS 참조 이미지가 필요합니다. 먼저 이미지 생성 결과를 공개 URL로 준비하거나 텍스트→영상 모델을 선택해 주세요."},400,headers);
       try{
         const duration=String(body.duration||"5");
         const resolution=String(body.resolution||"720p");
