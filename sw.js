@@ -26,7 +26,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  const path = url.pathname.replace(/\\/$/, '') || '/';
+  const path = url.pathname.replace(/\/$/, '') || '/';
   if (NETWORK_FIRST.has(path)) {
     event.respondWith(
       fetch(request).then((response) => {
