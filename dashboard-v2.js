@@ -120,14 +120,18 @@
       event.preventDefault();
       const message = String(new FormData(event.target).get('message') || '').trim();
       if (!message) return;
-      const trigger = document.createElement('button');
-      trigger.type = 'button';
-      trigger.hidden = true;
-      trigger.dataset.page = 'agent';
-      trigger.dataset.command = message;
-      app.appendChild(trigger);
-      trigger.click();
-      trigger.remove();
+      const agentNav = app.querySelector('[data-page="agent"]');
+      if (!agentNav) return;
+      agentNav.click();
+      requestAnimationFrame(() => {
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.hidden = true;
+        trigger.dataset.command = message;
+        app.appendChild(trigger);
+        trigger.click();
+        trigger.remove();
+      });
     }
     if (event.target.id === 'hoon-auth-demo') {
       event.preventDefault();
