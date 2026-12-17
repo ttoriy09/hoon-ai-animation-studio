@@ -2092,3 +2092,127 @@ button,a{-webkit-tap-highlight-color:transparent}
   .agent-fullscreen .agent-chat-messages .mm-message-text *{font-size:14px!important;line-height:1.8!important}
   .chat-scroll-bottom{width:44px;flex-basis:44px;min-height:44px!important}
 }
+
+
+/* Chat readability: dark conversation area with bright, dark-ink message bubbles. */
+.agent-fullscreen .agent-chat-messages{
+  background:#0b1120!important;
+  border-color:rgba(174,190,224,.16)!important;
+  scrollbar-color:#64718e #151e32!important;
+}
+.agent-fullscreen .agent-chat-messages .mm-message-body{
+  background:#ffffff!important;
+  border:1px solid #d8e0ed!important;
+  border-radius:17px!important;
+  box-shadow:0 5px 18px rgba(0,0,0,.2)!important;
+}
+.agent-fullscreen .agent-chat-messages .mm-message.user .mm-message-body{
+  background:#eeeaff!important;
+  border-color:#d5ccfa!important;
+}
+.agent-fullscreen .agent-chat-messages .mm-message-text,
+.agent-fullscreen .agent-chat-messages .mm-message-text *{
+  color:#172238!important;
+}
+.agent-fullscreen .agent-chat-messages .mm-message-head small{
+  color:#43516a!important;
+}
+
+/* Rounded translucent glass composer on the dark chat background. */
+.agent-fullscreen .agent-chat-composer{
+  background:rgba(255,255,255,.075)!important;
+  border:1px solid rgba(211,222,246,.23)!important;
+  border-radius:24px!important;
+  backdrop-filter:blur(22px) saturate(145%)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(145%)!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.09)!important;
+  padding:13px!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-composer-attachment-row,
+.agent-fullscreen .agent-chat-composer .chat-composer-attachment-row span,
+.agent-fullscreen .agent-chat-composer .chat-composer-attachment-row small,
+.agent-fullscreen .agent-chat-composer .chat-composer-disclaimer,
+.agent-fullscreen .agent-chat-composer .chat-composer-disclaimer span{
+  color:#d3dced!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-input-row{
+  background:rgba(5,10,22,.32)!important;
+  border:1px solid rgba(211,222,246,.18)!important;
+  border-radius:18px!important;
+  padding:7px!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-input-row textarea{
+  background:transparent!important;
+  border:0!important;
+  border-radius:13px!important;
+  color:#ffffff!important;
+  caret-color:#b9adff!important;
+  box-shadow:none!important;
+  min-height:48px;
+  padding:12px 13px!important;
+  font-size:14px!important;
+  line-height:1.7!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-input-row textarea::placeholder{
+  color:#b8c3d8!important;
+  opacity:1!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-input-row button{
+  min-width:46px!important;
+  min-height:46px!important;
+  border-radius:15px!important;
+  background:linear-gradient(135deg,#b8aaff,#79d8e6)!important;
+  color:#10182b!important;
+  font-size:22px!important;
+  font-weight:900!important;
+  box-shadow:0 4px 14px rgba(102,139,213,.22)!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-attach-trigger{
+  border-radius:12px!important;
+  background:rgba(255,255,255,.1)!important;
+  border:1px solid rgba(211,222,246,.2)!important;
+  color:#f2f5ff!important;
+}
+.agent-fullscreen .agent-chat-composer:focus-within{
+  border-color:rgba(174,161,255,.72)!important;
+  box-shadow:0 0 0 3px rgba(174,161,255,.12),0 12px 34px rgba(0,0,0,.24)!important;
+}
+
+/* Keep Canvas a separate light workspace with readable dark text and controls. */
+.agent-fullscreen .chat-canvas-drawer{
+  background:#ffffff!important;
+  color:#17243b!important;
+}
+.agent-fullscreen .chat-canvas-drawer,
+.agent-fullscreen .chat-canvas-drawer *{
+  text-shadow:none!important;
+}
+.agent-fullscreen .chat-canvas-drawer h1,
+.agent-fullscreen .chat-canvas-drawer h2,
+.agent-fullscreen .chat-canvas-drawer h3,
+.agent-fullscreen .chat-canvas-drawer b,
+.agent-fullscreen .chat-canvas-drawer strong{
+  color:#17243b!important;
+}
+.agent-fullscreen .chat-canvas-drawer p,
+.agent-fullscreen .chat-canvas-drawer li,
+.agent-fullscreen .chat-canvas-drawer label,
+.agent-fullscreen .chat-canvas-drawer small{
+  color:#465775!important;
+}
+.agent-fullscreen .chat-canvas-drawer input,
+.agent-fullscreen .chat-canvas-drawer textarea,
+.agent-fullscreen .chat-canvas-drawer select{
+  color:#17243b!important;
+  background:#ffffff!important;
+  border:1px solid #b9c5d8!important;
+}
+.agent-fullscreen .chat-canvas-drawer input::placeholder,
+.agent-fullscreen .chat-canvas-drawer textarea::placeholder{
+  color:#687993!important;
+  opacity:1!important;
+}
+@media(max-width:700px){
+  .agent-fullscreen .agent-chat-composer{padding:10px!important;border-radius:21px!important}
+  .agent-fullscreen .agent-chat-composer .chat-input-row{border-radius:16px!important}
+}
