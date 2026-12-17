@@ -46,7 +46,7 @@ async function callExternal(env, messages) {
 
 async function callWorkersAI(env, messages) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
-  const response = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct", {
+  const response = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/zai-org/glm-4.7-flash", {
     messages,
     max_tokens: 3500
   });
