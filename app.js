@@ -385,7 +385,7 @@ async function applyAgentActions(actions, project) {
   const uniqueNames = [...new Set(applied)];
   const saved = await persist(project);
   if (!saved) throw new Error('캐릭터 데이터 저장에 실패했습니다. 저장 공간을 확인해 주세요.');
-  toast(`캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
+  toast(uniqueNames.some((name) => name.startsWith('스토리보드')) ? `${uniqueNames[0]}을(를) 프로젝트에 반영했어요.` : `캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
   return uniqueNames;
 }
 
