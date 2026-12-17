@@ -152,8 +152,11 @@ function sanitizeProject(project) {
     })) : [],
     characters: Array.isArray(project.characters) ? project.characters.slice(0, 20).map((character) => ({
       name: pick(character?.name, 80),
-      personality: pick(character?.personality, 250),
-      appearance: pick(character?.appearance, 300)
+      age: pick(character?.age, 80),
+      personality: pick(character?.personality, 500),
+      appearance: pick(character?.appearance, 700),
+      voice: pick(character?.voice, 250),
+      notes: pick(character?.notes, 500)
     })) : []
   };
 }
