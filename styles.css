@@ -403,3 +403,18 @@ input::placeholder,textarea::placeholder{color:#8b9bb2}
 .mm-workflow-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8d82ff,#72d8ef)}
 .mm-workflow-current{margin-top:7px;font-size:9px;color:#aebfd5}
 @media(max-width:760px){.mm-workflow-panel{margin-bottom:10px;padding:11px 12px}}
+
+
+/* Reference image attachments in the agent composer */
+.mm-reference-tray{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 9px}
+.mm-reference-tray:empty{display:none}
+.mm-reference-chip{position:relative;display:flex;align-items:center;gap:7px;max-width:180px;padding:5px 25px 5px 5px;border:1px solid rgba(137,190,239,.3);border-radius:10px;background:rgba(15,37,64,.88);color:#e9f4ff;font-size:10px}
+.mm-reference-chip img{width:38px;height:38px;object-fit:cover;border-radius:6px}
+.mm-reference-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-reference-chip button{position:absolute;right:5px;top:4px;width:18px;height:18px;border:0;border-radius:50%;background:rgba(255,255,255,.13);color:#fff;font-size:14px;line-height:16px}
+.mm-attach-button{flex:0 0 38px;width:38px;height:38px;border:1px solid rgba(139,190,239,.36);border-radius:12px;background:rgba(82,135,194,.16);color:#d9edff;font-size:25px;line-height:1}
+.mm-attach-button:hover{background:rgba(96,160,225,.3);border-color:rgba(153,211,255,.65)}
+.mm-chat-pane .mm-composer{gap:8px}
+.mm-message-refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.mm-message-refs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid rgba(150,190,230,.35)}
+.mm-reference-name{padding:5px 8px;border-radius:7px;background:rgba(110,145,190,.16);font-size:10px}
