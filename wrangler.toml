@@ -20,6 +20,6 @@ tag = "v1"
 new_sqlite_classes = ["AgentSession"]
 
 [vars]
-WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
 IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 FAL_VIDEO_MODEL = "fal-ai/ltx-video"
