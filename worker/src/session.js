@@ -45,15 +45,39 @@ async function callExternal(env, messages) {
   return answer.trim();
 }
 
+function extractWorkersAIText(response) {
+  const candidates = [
+    response?.choices?.[0]?.message?.content,
+    response?.result?.choices?.[0]?.message?.content,
+    response?.response,
+    response?.result?.response,
+    response?.output_text,
+    response?.result?.output_text
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (Array.isArray(value)) {
+      const text = value.map((part) => typeof part === "string" ? part : part?.text || part?.content || "").filter(Boolean).join("\\n").trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
+
 async function callWorkersAI(env, messages) {
   if (!env.AI) throw new Error("Workers AI 바인딩이 없습니다.");
-  const response = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/zai-org/glm-4.7-flash", {
+  const model = env.WORKERS_AI_MODEL || "@cf/zai-org/glm-4.7-flash";
+  const response = await env.AI.run(model, {
     messages,
-    max_tokens: 3500
+    max_completion_tokens: 3500,
+    temperature: 0.4
   });
-  const answer = response?.response || response?.result?.response;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("Workers AI 응답 형식이 올바르지 않습니다.");
-  return answer.trim();
+  const answer = extractWorkersAIText(response);
+  if (!answer) {
+    const keys = response && typeof response === "object" ? Object.keys(response).join(",") : typeof response;
+    throw new Error(`Workers AI 응답에서 텍스트를 찾지 못했습니다. model=${model}; responseKeys=${keys || "none"}`);
+  }
+  return answer;
 }
 
 function parseAgentOutput(raw) {
