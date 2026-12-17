@@ -201,8 +201,8 @@ async function executeQueuedMediaTask(taskId) {
   const model=String(action.model||(action.kind==='image'?'cloudflare-flux':'local-animatic'));
   const prompt=String(action.prompt||scene?.imagePrompt||scene?.description||'').trim().slice(0,1800);
   if(!prompt)return toast('작업 프롬프트가 없어 실행할 수 없습니다. 에이전트에게 장면 프롬프트를 먼저 작성해 달라고 요청해 주세요.','error');
-  if(!confirm('외부 생성형 모델에 작업을 전송합니다. 모델·계정 설정에 따라 사용량이나 비용이 발생할 수 있습니다. 진행할까요?'))return;
-  task.status='running';task.progress=10;task.note='생성 Provider에 요청을 전송하고 있습니다.';task.updatedAt=now();await persist(project);render();
+  if(!confirm('Cloudflare Workers AI 무료 제공량을 사용해 이미지를 생성합니다. 일일 무료 한도를 초과하면 요청이 거절될 수 있습니다. 계속할까요?'))return;
+  task.status='running';task.progress=10;task.note='무료 Cloudflare 이미지 생성 요청을 전송하고 있습니다.';task.updatedAt=now();await persist(project);render();
   try{
     const isImage=action.kind==='image';
     const payload=isImage
@@ -214,7 +214,7 @@ async function executeQueuedMediaTask(taskId) {
     if(isImage&&(result.image||result.imageUrl)){
       const imageUrl=result.imageUrl||('data:'+(result.mimeType||'image/jpeg')+';base64,'+result.image);
       if(scene)scene.generatedImage=imageUrl;
-      task.resultUrl=imageUrl;task.status='review';task.progress=100;task.note='이미지 생성 완료 · 결과를 검토해 주세요.';
+      task.resultUrl=imageUrl;task.status='review';task.progress=100;task.note='무료 Workers AI 이미지 생성 완료 · 결과를 검토해 주세요.';
     }else if(result.requestId){
       task.providerRequestId=result.requestId;task.providerModel=result.model||model;task.status='running';task.progress=25;task.note='Provider 작업 대기열에 등록됐습니다. 상태 확인을 눌러 진행 상황을 확인하세요.';
     }else throw new Error('Provider가 결과 또는 작업 ID를 반환하지 않았습니다.');
@@ -282,7 +282,7 @@ function renderAgent(project) {
       <aside class="mm-pane mm-left-pane ${activeStudioPane === 'board' ? 'is-active' : ''}" data-studio-panel="board"><div class="mm-pane-head"><div><span class="eyebrow">PROJECT CONTENT</span><h2>스토리보드</h2></div><span class="count">${scenes.length}</span></div><div class="mm-section-label">SCENES <span class="mm-board-actions"><button data-action="generate-storyboard">✦ AI 생성</button><button data-action="add-scene">＋ 추가</button></span></div><div class="mm-scene-list">${sceneList || '<div class="mm-empty">장면을 추가해 제작을 시작하세요.</div>'}</div><div class="mm-cast-section"><div class="mm-section-label">CHARACTER BOARD <button data-page="characters">관리 ↗</button></div><div class="mm-cast-list">${cast || '<span class="mm-empty">등록된 캐릭터가 없습니다.</span>'}</div></div><div class="mm-left-foot"><span>PROJECT DATA</span><b>${escapeHtml(project.style || '제작 스타일 미설정')}</b></div></aside>
       <section class="mm-pane mm-preview-pane ${activeStudioPane === 'preview' ? 'is-active' : ''}" data-studio-panel="preview"><div class="mm-pane-head"><div><span class="eyebrow">ANIMATIC CANVAS</span><h2>장면 미리보기</h2></div><span class="badge badge-local">${escapeHtml(project.ratio || '16:9')}</span></div><div class="mm-preview-stage"><div class="mm-preview-frame"><div class="mm-frame-sky"></div><div class="mm-frame-hill"></div><div class="mm-frame-moon">✦</div><div class="mm-frame-subject">${escapeHtml((characters[0]?.name || 'H').slice(0,1))}</div><div class="mm-frame-caption"><span>SCENE ${String(index + 1).padStart(2, '0')}</span><b>${escapeHtml(selected?.title || '장면을 선택하세요')}</b></div><div class="mm-frame-grain"></div></div></div><div class="mm-preview-controls"><button class="icon-button" data-select-scene="${escapeHtml(scenes[Math.max(0,index - 1)]?.id || '')}" aria-label="이전 장면">‹</button><button class="mm-play-button" type="button" disabled title="실제 애니메틱 재생은 후속 구현 예정">▶</button><button class="icon-button" data-select-scene="${escapeHtml(scenes[Math.min(scenes.length - 1,index + 1)]?.id || '')}" aria-label="다음 장면">›</button><span>정지 미리보기 · ${index + 1} / ${Math.max(1,scenes.length)}</span><button class="text-button" data-page="story">씬 편집 ↗</button></div><div class="mm-scene-inspector"><div class="mm-inspector-title"><div><span class="eyebrow">SELECTED SCENE</span><h3>${escapeHtml(selected?.title || '선택된 장면 없음')}</h3></div><span class="badge badge-planned">기획 중</span></div><div class="mm-inspector-grid"><div><small>장소</small><b>${escapeHtml(selected?.location || '미설정')}</b></div><div><small>분위기</small><b>${escapeHtml(selected?.mood || '미설정')}</b></div><div><small>카메라</small><b>${escapeHtml(selected?.camera || '연출 미설정')}</b></div></div><p>${escapeHtml(selected?.description || '장면 설명이 아직 없습니다.')}</p>${selected?.dialogue ? `<blockquote>${escapeHtml(selected.dialogue)}</blockquote>` : ''}</div><div class="mm-timeline"><div class="mm-timeline-head"><b>SCENE TIMELINE</b><span>${scenes.length} CUTS</span></div><div class="mm-timeline-track">${scenes.map((scene,i)=>`<button data-select-scene="${escapeHtml(scene.id)}" class="${scene.id === selected?.id ? 'active' : ''}"><i>${String(i+1).padStart(2,'0')}</i><b>${escapeHtml(scene.title || '장면')}</b></button>`).join('') || '<span class="mm-empty">장면 없음</span>'}</div></div></section>
       ${chatPanel}
-    </div><div class="mm-statusbar"><span><i></i> ${statusTitle}</span><span>이미지 생성 ${mediaProviders.image ? '연결됨' : '미연결'} · 영상 생성 ${mediaProviders.video ? '연결됨' : '미연결'}</span><button data-page="queue">작업 큐 확인 ↗</button></div>
+    </div><div class="mm-statusbar"><span><i></i> ${statusTitle}</span><span>이미지 AI ${mediaProviders.image ? '사용 가능' : '미연결'} · 영상 모션 렌더러 ${mediaProviders.video ? '사용 가능' : '미지원'}</span><button data-page="queue">작업 큐 확인 ↗</button></div>
   </div>`;
 }
 
@@ -462,23 +462,20 @@ async function createLocalAnimatic(project, {sceneId = ''} = {}) {
 
 async function requestSceneVideo(form) {
   const data=new FormData(form);
-  const prompt=String(data.get('prompt')||'').trim();
-  const model=String(data.get('model')||'bytedance/seedance-2.0/text-to-video');
   const sceneId=String(data.get('sceneId')||'');
-  const scene=activeProject()?.scenes?.find((item)=>item.id===sceneId);
-  if(!prompt)return toast('영상 프롬프트를 입력해 주세요.','error');
+  const project=activeProject();
   const button=form.querySelector('button[type="submit"]');
-  if(button){button.disabled=true;button.textContent='영상 생성 요청 중…';}
+  if(button){button.disabled=true;button.textContent='기기에서 무료 렌더링 중…';}
   try{
-    const response=await fetch('/api/media/video',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt,model,imageUrl:scene?.generatedImage||'',duration:String(data.get('duration')||'5'),resolution:String(data.get('resolution')||'720p')})});
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.error||result.detail||'영상 생성 요청 실패');
-    activeVideoJob={requestId:result.requestId,status:result.status,model:result.model||model,prompt,sceneId};
+    const blob=await createLocalAnimatic(project,{sceneId});
+    const url=URL.createObjectURL(blob);
     const target=document.querySelector('#media-video-result');
-    if(target)target.innerHTML='<p>영상 생성 작업이 접수됐어요. ID: '+escapeHtml(result.requestId)+'</p><p class="muted">모델: '+escapeHtml(result.model||model)+' · 상태: '+escapeHtml(result.status)+'</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
-    toast('영상 생성 작업을 접수했어요. 사용량에 따라 비용이 발생할 수 있어요.');
-  }catch(error){toast(error.message,'error');}
-  finally{if(button){button.disabled=false;button.textContent='▶ 영상 생성 요청';}}
+    const filename=(project?.title||'hoon')+'-animatic.webm';
+    if(target)target.innerHTML='<video controls playsinline src="'+url+'"></video><a href="'+url+'" download="'+escapeHtml(filename)+'">영상 파일 저장</a><p class="media-hint">기기에서 렌더링한 무료 모션 애니메틱입니다. 생성형 비디오 모델의 프레임 합성은 사용하지 않습니다.</p>';
+    if(project){project.tasks||=[];project.tasks.unshift({id:id(),title:'무료 로컬 모션 애니메틱',kind:'영상 생성',status:'review',progress:100,note:'기기에서 WebM 렌더링 완료 · 영상 파일 저장 가능',updatedAt:now()});await persist(project);}
+    toast('무료 애니메틱 렌더링이 완료됐어요.');
+  }catch(error){toast(error.message||'애니메틱 렌더링 실패','error');}
+  finally{if(button){button.disabled=false;button.textContent='▶ 무료 애니메틱 만들기';}}
 }
 
 async function checkSceneVideo() {
