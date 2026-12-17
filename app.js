@@ -109,8 +109,11 @@ function scrollChatToLatest(behavior = 'auto') {
   if (!messages) return;
   const scroll = () => {
     const latest = messages.lastElementChild;
-    messages.scrollTop = messages.scrollHeight;
-    if (latest) messages.scrollTop = Math.max(messages.scrollTop, latest.offsetTop + latest.offsetHeight - messages.clientHeight + 20);
+    messages.scrollTo({ top: Math.max(0, messages.scrollHeight - messages.clientHeight), behavior: 'auto' });
+    if (latest) {
+      const overflow = latest.getBoundingClientRect().bottom - messages.getBoundingClientRect().bottom;
+      if (overflow > 0) messages.scrollTop += overflow + 16;
+    }
   };
   scroll();
   requestAnimationFrame(scroll);
@@ -427,7 +430,7 @@ async function sendChat(message) {
 
 app.addEventListener('click', async (event) => {
   const pageButton = event.target.closest('[data-page]');
-  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; if (currentPage === 'agent') { await loadChatHistory(activeProject()?.id, { renderAfter: false }); render(); scrollChatToLatest(); } else { render(); } return; }
+  if (pageButton) { event.preventDefault(); currentPage = pageButton.dataset.page; if (currentPage === 'agent') { await loadChatHistory(activeProject()?.id, { renderAfter: false }); render(); requestAnimationFrame(() => scrollChatToLatest()); } else { render(); } return; }
   const paneButton = event.target.closest('[data-pane]');
   if (paneButton) { activeStudioPane = paneButton.dataset.pane; render(); if (activeStudioPane === 'chat') scrollChatToLatest(); return; }
   const sceneButton = event.target.closest('[data-select-scene]');
