@@ -107,9 +107,9 @@
   const observer = new MutationObserver(() => {
     enhanceHome();
     const title = document.querySelector('.mm-chat-pane .mm-pane-head h2');
-    if (title) title.textContent = 'HOON AI 에이전트';
+    if (title && title.textContent !== 'HOON AI 에이전트') title.textContent = 'HOON AI 에이전트';
     document.querySelectorAll('.mm-message.assistant .mm-message-body small').forEach((node) => {
-      if (!/응답 생성 중|요청 실패/.test(node.textContent)) node.textContent = 'HOON AI 에이전트';
+      if (!/응답 생성 중|요청 실패/.test(node.textContent) && node.textContent !== 'HOON AI 에이전트') node.textContent = 'HOON AI 에이전트';
     });
   });
   observer.observe(app, { childList: true, subtree: true });
