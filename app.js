@@ -625,7 +625,7 @@ async function sendChat(message) {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || `에이전트 API 오류(${response.status})`);
-    agentApiStatus = 'online';
+    agentApiStatus = result.provider && result.provider !== 'none' ? 'online' : 'offline';
     agentApiProvider = result.provider || 'none';
     const proposed = Array.isArray(result.actions) ? result.actions : [];
     const queued = proposed.length ? queueAgentApproval(project, proposed, 'AI 제작 실행안', result.reply || 'AI가 프로젝트 변경사항을 제안했습니다.') : false;
