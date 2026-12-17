@@ -517,15 +517,10 @@ async async function applyAgentActions(actions, project) {
     project.tasks ||= []; project.tasks.unshift({ id:id(), title:`캐릭터 보드: ${name}`, kind:'캐릭터', status:'ready', progress:0, note:'승인된 캐릭터 설정을 반영했습니다. 감독 검토가 필요합니다.', updatedAt:now() });
     applied.push(name);
   }
-  if (!applied.length) return [];
-  const uniqueNames = [...new Set(applied)];
-  const saved = await persist(project);
-  if (!saved) throw new Error('캐릭터 데이터 저장에 실패했습니다. 저장 공간을 확인해 주세요.');
-  toast(`승인한 변경사항을 작업 큐와 프로젝트에 반영했어요: ${uniqueNames.join(', ')}`);
-  return uniqueNames;
+  return [...new Set(applied)];
 }
 
-async async function approveAgentPlan(planId) {
+async function approveAgentPlan(planId) {
   const project = activeProject();
   const plans = project?.pendingAgentApprovals || [];
   const plan = plans.find((item) => item.id === planId);
