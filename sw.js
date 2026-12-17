@@ -1,6 +1,6 @@
-const CACHE_NAME = 'hoon-studio-shell-v5';
-const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg'];
-const NETWORK_FIRST = new Set(['/', '/index.html', '/styles.css', '/app.js', '/db.js', '/manifest.webmanifest', '/icon.svg']);
+const CACHE_NAME = 'hoon-studio-shell-v6';
+const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg', './dashboard-v2.js', './dashboard-v2.css'];
+const NETWORK_FIRST = new Set(['/', '/index.html', '/styles.css', '/app.js', '/db.js', '/manifest.webmanifest', '/icon.svg', '/dashboard-v2.js', '/dashboard-v2.css']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
