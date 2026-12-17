@@ -8,8 +8,8 @@ const formatDate = (value) => new Intl.DateTimeFormat('ko-KR', { month: 'short',
 
 let projects = [];
 let activeProjectId = localStorage.getItem('hoon-active-project');
-let currentPage = 'home';
-let activeStudioPane = 'board';
+let currentPage = 'agent';
+let activeStudioPane = 'chat';
 let selectedSceneId = null;
 let selectedCharacterId = null;
 let chat = [{ role: 'assistant', text: '안녕하세요. HOON AI 에이전트 연결 상태를 확인하고 있어요.' }];
@@ -465,7 +465,7 @@ async function checkSceneVideo() {
   }catch(error){if(target)target.innerHTML='<p class="media-error">'+escapeHtml(error.message)+'</p><button class="button button-quiet" data-action="check-video">다시 시도</button>';toast(error.message,'error');}
 }
 
-async function applyAgentActions(actions, project) {
+async async function applyAgentActions(actions, project) {
   if (!Array.isArray(actions) || !project) return [];
   const applied = [];
   for (const action of actions.slice(0, 10)) {
@@ -525,7 +525,7 @@ async function applyAgentActions(actions, project) {
   return uniqueNames;
 }
 
-async function approveAgentPlan(planId) {
+async async function approveAgentPlan(planId) {
   const project = activeProject();
   const plans = project?.pendingAgentApprovals || [];
   const plan = plans.find((item) => item.id === planId);
@@ -656,7 +656,7 @@ app.addEventListener('click', async (event) => {
   const action = button.dataset.action;
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
-  if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'projects'; void loadChatHistory(activeProjectId, { renderAfter: false }); render(); }
+  if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'agent'; activeStudioPane = 'chat'; void loadChatHistory(activeProjectId); render(); }
   if (action === 'generate-storyboard') { await generateStoryboard(); return; }
   if (action === 'add-scene') addScene();
   if (action === 'add-character') addCharacter();
@@ -751,8 +751,8 @@ async function start() {
     if (!projects.some((project) => project.id === activeProjectId)) activeProjectId = projects[0]?.id || null;
     if (activeProjectId) localStorage.setItem('hoon-active-project', activeProjectId);
     render();
-    void loadChatHistory(activeProject()?.id, { renderAfter: false });
-    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
+    void loadChatHistory(activeProject()?.id);
+    fetch('/api/health').then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((health) => { agentApiStatus = health.ok && Boolean(health.providers?.external || health.providers?.workersAI) ? 'online' : 'offline'; agentApiProvider = health.providers?.external ? 'external' : health.providers?.workersAI ? 'cloudflare-workers-ai' : 'none'; mediaProviders = { image: Boolean(health.providers?.image), video: Boolean(health.providers?.video) }; if (currentPage === 'agent') render(); }).catch(() => { agentApiStatus = 'offline'; agentApiProvider = 'none'; });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(() => { const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '앱 셸 캐시 활성'; }).catch((error) => { console.error('Service worker registration failed:', error); const status = document.querySelector('[data-pwa-status]'); if (status) status.textContent = '캐시 등록 실패'; });
     } else {
