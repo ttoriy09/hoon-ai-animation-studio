@@ -496,7 +496,10 @@ async function applyAgentActions(actions, project) {
       if (additions.length) {
         project.activeWorkflow = { id: workflowId, title: workflowTitle, taskIds: additions.map((task) => task.id), status: 'active', createdAt: now() };
         applied.push(`제작 워크플로 ${additions.length}단계`);
-      }    if (action.type === 'queue_media_generation') {
+      }
+      continue;
+    }
+    if (action.type === 'queue_media_generation') {
       const kind = action.kind === 'video' ? 'video' : action.kind === 'image' ? 'image' : '';
       if (!kind) continue;
       const model = String(action.model || (kind === 'image' ? 'fal-ai/gemini-3.1-flash-image-preview' : 'bytedance/seedance-2.0/text-to-video'));
