@@ -27,71 +27,120 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
-        ok: true,
-        service: "hoon-agent-api",
-        agent: "session-orchestrator",
+        ok: true, service: "hoon-agent-api", agent: "session-orchestrator",
         providers: {
           workersAI: Boolean(env.AI),
           external: Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL),
-          image: Boolean(env.AI && env.MEDIA_GENERATION_ENABLED === "true"),
-          video: Boolean(env.FAL_KEY && env.MEDIA_GENERATION_ENABLED === "true")
+          image: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && (env.FAL_KEY || env.AI)),
+          video: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && env.FAL_KEY),
+          imageFal: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && env.FAL_KEY),
+          imageWorkersAI: Boolean(env.MEDIA_GENERATION_ENABLED === "true" && env.AI)
         }
       }, 200, headers);
     }
 
+    const imageModels = new Set(["fal-ai/gemini-3.1-flash-image-preview"]);
+    const videoModels = new Set([
+      "bytedance/seedance-2.0/us/text-to-video",
+      "bytedance/seedance-2.0/us/image-to-video",
+      "fal-ai/ltx-video",
+      "fal-ai/ltx-video/image-to-video"
+    ]);
+
     if (url.pathname === "/api/media/image" && request.method === "POST") {
-      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능은 보안 설정 후 활성화해야 합니다. Cloudflare Access로 Worker 접근을 보호한 뒤 MEDIA_GENERATION_ENABLED=true로 설정하세요." }, 403, headers);
-      if (!env.AI) return json({ error: "Cloudflare Workers AI 바인딩이 설정되지 않았습니다." }, 503, headers);
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다. Cloudflare Access 보호와 MEDIA_GENERATION_ENABLED=true 설정이 필요합니다." }, 403, headers);
       let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
       const prompt = String(body.prompt || "").trim();
       if (!prompt || prompt.length > 1800) return json({ error: "이미지 프롬프트는 1~1800자여야 합니다." }, 400, headers);
+      const model = String(body.model || "fal-ai/gemini-3.1-flash-image-preview");
+      if (model === "cloudflare-flux") {
+        if (!env.AI) return json({ error: "Cloudflare Workers AI 바인딩이 설정되지 않았습니다." }, 503, headers);
+        try {
+          const result = await env.AI.run(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
+          const image = result && (result.image || (result.result && result.result.image));
+          if (typeof image !== "string" || !image) throw new Error("모델이 이미지 데이터를 반환하지 않았습니다.");
+          return json({ ok: true, provider: "cloudflare-workers-ai", mimeType: "image/jpeg", image, model }, 200, headers);
+        } catch (error) { return json({ error: "FLUX 이미지 생성에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+      }
+      if (!imageModels.has(model)) return json({ error: "지원하지 않는 이미지 모델입니다." }, 400, headers);
+      if (!env.FAL_KEY) return json({ error: "Gemini 이미지 API를 사용하려면 Worker Secret FAL_KEY가 필요합니다." }, 503, headers);
       try {
-        const result = await env.AI.run(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
-        const image = result && (result.image || (result.result && result.result.image));
-        if (typeof image !== "string" || !image) throw new Error("모델이 이미지 데이터를 반환하지 않았습니다.");
-        return json({ ok: true, provider: "cloudflare-workers-ai", mimeType: "image/jpeg", image }, 200, headers);
-      } catch (error) { return json({ error: "이미지 생성에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+        const input = { prompt, aspect_ratio: String(body.aspectRatio || "16:9"), resolution: String(body.resolution || "1K"), output_format: "png" };
+        const response = await fetch("https://queue.fal.run/" + model, { method:"POST", headers:{ authorization:"Key " + env.FAL_KEY, "content-type":"application/json" }, body:JSON.stringify(input), signal:AbortSignal.timeout(30000) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return json({ error:"Gemini 이미지 요청이 거절되었습니다.", detail:data.detail || data.message || response.statusText }, response.status, headers);
+        if (!data.request_id) return json({ error:"이미지 Provider가 작업 ID를 반환하지 않았습니다." }, 502, headers);
+        return json({ ok:true, provider:"fal-gemini-image", model, requestId:data.request_id, status:"IN_QUEUE" }, 202, headers);
+      } catch (error) { return json({ error:"Gemini 이미지 요청 중 네트워크 오류가 발생했습니다.", detail:String(error && (error.message || error)) }, 502, headers); }
+    }
+
+    const imageMatch = url.pathname.startsWith("/api/media/image/") ? url.pathname.slice("/api/media/image/".length).match(/^([a-zA-Z0-9_-]{8,160})$/) : null;
+    if (imageMatch && request.method === "GET") {
+      if (env.MEDIA_GENERATION_ENABLED !== "true" || !env.FAL_KEY) return json({ error:"이미지 생성 Provider 설정이 필요합니다." }, 503, headers);
+      const model = String(url.searchParams.get("model") || "fal-ai/gemini-3.1-flash-image-preview");
+      if (!imageModels.has(model)) return json({ error:"지원하지 않는 이미지 모델입니다." }, 400, headers);
+      const base = "https://queue.fal.run/" + model + "/requests/" + imageMatch[1];
+      try {
+        const statusResponse=await fetch(base+"/status",{headers:{authorization:"Key "+env.FAL_KEY},signal:AbortSignal.timeout(15000)});
+        const statusData=await statusResponse.json().catch(()=>({}));
+        if(!statusResponse.ok)return json({error:"이미지 작업 상태를 확인하지 못했습니다.",detail:statusData.detail||statusResponse.statusText},statusResponse.status,headers);
+        if(statusData.status!=="COMPLETED")return json({ok:true,status:statusData.status||"IN_PROGRESS"},200,headers);
+        const resultResponse=await fetch(base,{headers:{authorization:"Key "+env.FAL_KEY},signal:AbortSignal.timeout(20000)});
+        const resultData=await resultResponse.json().catch(()=>({}));
+        if(!resultResponse.ok)return json({error:"완성된 이미지 결과를 가져오지 못했습니다."},502,headers);
+        const imageUrl=resultData.images?.[0]?.url||resultData.image?.url||null;
+        return json({ok:true,status:"COMPLETED",imageUrl,model},200,headers);
+      } catch(error){return json({error:"이미지 상태 조회에 실패했습니다.",detail:String(error&& (error.message||error))},502,headers);}
     }
 
     if (url.pathname === "/api/media/video" && request.method === "POST") {
-      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능은 보안 설정 후 활성화해야 합니다. Cloudflare Access로 Worker 접근을 보호한 뒤 MEDIA_GENERATION_ENABLED=true로 설정하세요." }, 403, headers);
-      if (!env.FAL_KEY) return json({ error: "영상 생성 Provider 키가 설정되지 않았습니다. Worker Secret FAL_KEY가 필요합니다." }, 503, headers);
-      let body; try { body = await request.json(); } catch { return json({ error: "올바른 JSON 요청이 아닙니다." }, 400, headers); }
-      const prompt = String(body.prompt || "").trim();
-      if (!prompt || prompt.length > 1800) return json({ error: "영상 프롬프트는 1~1800자여야 합니다." }, 400, headers);
-      const imageData = typeof body.imageData === "string" ? body.imageData : "";
-      if (imageData && (!imageData.startsWith("data:image/") || imageData.length > 12000000)) return json({ error: "참조 이미지는 이미지 Data URI 형식이며 9MB 이하여야 합니다." }, 400, headers);
-      const model = imageData ? String(env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : String(env.FAL_VIDEO_MODEL || "fal-ai/ltx-video");
-      try {
-        const input = { prompt: prompt, num_inference_steps: 30, guidance_scale: 3, enable_safety_checker: true };
-        if (imageData) input.image_url = imageData;
-        const response = await fetch("https://queue.fal.run/" + model, { method: "POST", headers: { authorization: "Key " + env.FAL_KEY, "content-type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.timeout(30000) });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) return json({ error: "영상 생성 요청이 거절되었습니다.", detail: data.detail || data.message || response.statusText }, response.status, headers);
-        if (!data.request_id) return json({ error: "영상 Provider가 작업 ID를 반환하지 않았습니다." }, 502, headers);
-        return json({ ok: true, provider: "fal-ltx-video", model: model, requestId: data.request_id, status: "IN_QUEUE" }, 202, headers);
-      } catch (error) { return json({ error: "영상 생성 요청 중 네트워크 오류가 발생했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error:"미디어 생성 기능이 비활성화되어 있습니다. Cloudflare Access 보호와 MEDIA_GENERATION_ENABLED=true 설정이 필요합니다." },403,headers);
+      if (!env.FAL_KEY) return json({ error:"영상 생성 Provider 키가 설정되지 않았습니다. Worker Secret FAL_KEY가 필요합니다." },503,headers);
+      let body;try{body=await request.json();}catch{return json({error:"올바른 JSON 요청이 아닙니다."},400,headers);}
+      const prompt=String(body.prompt||"").trim();
+      if(!prompt||prompt.length>1800)return json({error:"영상 프롬프트는 1~1800자여야 합니다."},400,headers);
+      const requestedModel=String(body.model||"bytedance/seedance-2.0/us/text-to-video");
+      const hasImage=typeof body.imageUrl==="string"&&/^https:\/\//i.test(body.imageUrl);
+      let model=requestedModel;
+      if(requestedModel==="bytedance/seedance-2.0/us/text-to-video"&&hasImage)model="bytedance/seedance-2.0/us/image-to-video";
+      if(requestedModel==="fal-ai/ltx-video"&&hasImage)model="fal-ai/ltx-video/image-to-video";
+      if(!videoModels.has(model))return json({error:"지원하지 않는 영상 모델입니다."},400,headers);
+      try{
+        const duration=String(body.duration||"5");
+        const resolution=String(body.resolution||"720p");
+        let input;
+        if(model.startsWith("bytedance/seedance-2.0/")) {
+          input={prompt,duration,resolution};
+          if(hasImage)input.image_url=body.imageUrl;
+        } else {
+          input={prompt,num_inference_steps:30,guidance_scale:3,enable_safety_checker:true};
+          if(hasImage)input.image_url=body.imageUrl;
+        }
+        const response=await fetch("https://queue.fal.run/"+model,{method:"POST",headers:{authorization:"Key "+env.FAL_KEY,"content-type":"application/json"},body:JSON.stringify(input),signal:AbortSignal.timeout(30000)});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)return json({error:"영상 생성 요청이 거절되었습니다.",detail:data.detail||data.message||response.statusText},response.status,headers);
+        if(!data.request_id)return json({error:"영상 Provider가 작업 ID를 반환하지 않았습니다."},502,headers);
+        return json({ok:true,provider:"fal",model,requestId:data.request_id,status:"IN_QUEUE"},202,headers);
+      }catch(error){return json({error:"영상 생성 요청 중 네트워크 오류가 발생했습니다.",detail:String(error&&(error.message||error))},502,headers);}
     }
 
-    const videoMatch = url.pathname.startsWith("/api/media/video/") ? url.pathname.slice("/api/media/video/".length).match(/^([a-zA-Z0-9_-]{8,160})$/) : null;
-    if (videoMatch && request.method === "GET") {
-      if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "미디어 생성 기능이 비활성화되어 있습니다." }, 403, headers);
-      if (!env.FAL_KEY) return json({ error: "FAL_KEY가 설정되지 않았습니다." }, 503, headers);
-      const mode = url.searchParams.get("mode") === "image" ? "image" : "text";
-      const model = String(mode === "image" ? (env.FAL_IMAGE_TO_VIDEO_MODEL || "fal-ai/ltx-video/image-to-video") : (env.FAL_VIDEO_MODEL || "fal-ai/ltx-video")).replace(/[^a-zA-Z0-9/_-]/g, "");
-      const requestId = videoMatch[1];
-      try {
-        const base = "https://queue.fal.run/" + model + "/requests/" + requestId;
-        const statusResponse = await fetch(base + "/status", { headers: { authorization: "Key " + env.FAL_KEY }, signal: AbortSignal.timeout(15000) });
-        const statusData = await statusResponse.json().catch(() => ({}));
-        if (!statusResponse.ok) return json({ error: "영상 작업 상태를 확인하지 못했습니다.", detail: statusData.detail || statusResponse.statusText }, statusResponse.status, headers);
-        if (statusData.status !== "COMPLETED") return json({ ok: true, status: statusData.status || "IN_PROGRESS" }, 200, headers);
-        const resultResponse = await fetch(base, { headers: { authorization: "Key " + env.FAL_KEY }, signal: AbortSignal.timeout(20000) });
-        const resultData = await resultResponse.json().catch(() => ({}));
-        if (!resultResponse.ok) return json({ error: "완성된 영상 결과를 가져오지 못했습니다." }, 502, headers);
-        const videoUrl = resultData.video && resultData.video.url || resultData.videos && resultData.videos[0] && resultData.videos[0].url;
-        return json({ ok: true, status: "COMPLETED", videoUrl: videoUrl || null, provider: "fal-ltx-video" }, 200, headers);
-      } catch (error) { return json({ error: "영상 상태 조회에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+    const videoMatch=url.pathname.startsWith("/api/media/video/")?url.pathname.slice("/api/media/video/".length).match(/^([a-zA-Z0-9_-]{8,160})$/):null;
+    if(videoMatch&&request.method==="GET"){
+      if(env.MEDIA_GENERATION_ENABLED!=="true"||!env.FAL_KEY)return json({error:"영상 Provider 설정이 필요합니다."},503,headers);
+      const model=String(url.searchParams.get("model")||"bytedance/seedance-2.0/us/text-to-video");
+      if(!videoModels.has(model))return json({error:"지원하지 않는 영상 모델입니다."},400,headers);
+      const base="https://queue.fal.run/"+model+"/requests/"+videoMatch[1];
+      try{
+        const statusResponse=await fetch(base+"/status",{headers:{authorization:"Key "+env.FAL_KEY},signal:AbortSignal.timeout(15000)});
+        const statusData=await statusResponse.json().catch(()=>({}));
+        if(!statusResponse.ok)return json({error:"영상 작업 상태를 확인하지 못했습니다.",detail:statusData.detail||statusResponse.statusText},statusResponse.status,headers);
+        if(statusData.status!=="COMPLETED")return json({ok:true,status:statusData.status||"IN_PROGRESS"},200,headers);
+        const resultResponse=await fetch(base,{headers:{authorization:"Key "+env.FAL_KEY},signal:AbortSignal.timeout(20000)});
+        const resultData=await resultResponse.json().catch(()=>({}));
+        if(!resultResponse.ok)return json({error:"완성된 영상 결과를 가져오지 못했습니다."},502,headers);
+        const videoUrl=resultData.video?.url||resultData.videos?.[0]?.url||null;
+        return json({ok:true,status:"COMPLETED",videoUrl,provider:"fal",model},200,headers);
+      }catch(error){return json({error:"영상 상태 조회에 실패했습니다.",detail:String(error&&(error.message||error))},502,headers);}
     }
     if (url.pathname === "/api/agent/chat" && request.method === "POST") {
       let body;
