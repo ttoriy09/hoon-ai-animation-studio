@@ -172,11 +172,69 @@ function renderCharacters(project) {
   const characters = project.characters || [];
   return `${pageHeader('CAST & WORLD', '캐릭터', '인물의 외모와 성격을 프로젝트별로 기록해 일관성을 유지하세요.', '<button class="button button-primary" data-action="add-character">＋ 캐릭터 추가</button>')}<div class="character-grid">${characters.map((character) => `<article class="character-card ${character.id === selectedCharacterId ? 'character-card-selected' : ''}" data-char-editor="${escapeHtml(character.id)}"><div class="character-avatar">${escapeHtml((character.name || '?').slice(0, 1))}<span>✦</span></div><div class="character-details"><div class="character-title"><div><h2>${escapeHtml(character.name)}</h2><small>${escapeHtml(character.age || '나이 미정')}</small></div><button class="icon-button danger-icon" data-action="delete-character" data-id="${escapeHtml(character.id)}" aria-label="캐릭터 삭제">×</button></div><label>이름<input data-character-field="name" data-id="${escapeHtml(character.id)}" value="${escapeHtml(character.name || '')}" placeholder="캐릭터 이름" /></label><label>나이 · 연령<input data-character-field="age" data-id="${escapeHtml(character.id)}" value="${escapeHtml(character.age || '')}" placeholder="나이 또는 연령대" /></label><label>성격<input data-character-field="personality" data-id="${escapeHtml(character.id)}" value="${escapeHtml(character.personality || '')}" placeholder="성격" /></label><label>외모 설정<textarea data-character-field="appearance" data-id="${escapeHtml(character.id)}" rows="2" placeholder="외모 설정">${escapeHtml(character.appearance || '')}</textarea></label><label>목소리<input data-character-field="voice" data-id="${escapeHtml(character.id)}" value="${escapeHtml(character.voice || '')}" placeholder="목소리" /></label><label>관계 · 메모<input data-character-field="notes" data-id="${escapeHtml(character.id)}" value="${escapeHtml(character.notes || '')}" placeholder="관계 및 특징" /></label><div class="character-foot"><span>참조 이미지</span><span class="badge badge-planned">미등록</span></div></div></article>`).join('')}</div>${characters.length ? '<p class="helper-note">캐릭터 참조 이미지 업로드 및 생성 Provider 연동은 개발 예정입니다. 현재 외형 설정은 텍스트로 로컬 저장됩니다.</p>' : '<div class="empty-inline">아직 캐릭터가 없습니다.</div>'}`;
 }
+async function executeQueuedMediaTask(taskId) {
+  const project=activeProject();
+  const task=project?.tasks?.find((item)=>item.id===taskId);
+  const action=task?.mediaAction;
+  if(!project||!task||!action||!['image','video'].includes(action.kind))return;
+  const providerReady=action.kind==='image'?mediaProviders.image:mediaProviders.video;
+  if(!providerReady){task.status='blocked';task.note='Provider 연결 또는 MEDIA_GENERATION_ENABLED 설정이 필요합니다. 아직 실행되지 않았습니다.';await persist(project);render();return toast(task.note,'error');}
+  const scene=project.scenes?.find((item)=>item.id===action.sceneId);
+  const model=String(action.model||(action.kind==='image'?'fal-ai/gemini-3.1-flash-image-preview':'bytedance/seedance-2.0/text-to-video'));
+  const prompt=String(action.prompt||scene?.imagePrompt||scene?.description||'').trim().slice(0,1800);
+  if(!prompt)return toast('작업 프롬프트가 없어 실행할 수 없습니다. 에이전트에게 장면 프롬프트를 먼저 작성해 달라고 요청해 주세요.','error');
+  if(!confirm('외부 생성형 모델에 작업을 전송합니다. 모델·계정 설정에 따라 사용량이나 비용이 발생할 수 있습니다. 진행할까요?'))return;
+  task.status='running';task.progress=10;task.note='생성 Provider에 요청을 전송하고 있습니다.';task.updatedAt=now();await persist(project);render();
+  try{
+    const isImage=action.kind==='image';
+    const payload=isImage
+      ?{prompt,model,aspectRatio:action.aspectRatio||'16:9',resolution:action.resolution||'1K',sceneId:action.sceneId||''}
+      :{prompt,model,duration:String(action.duration||'5'),resolution:action.resolution||'720p',sceneId:action.sceneId||'',imageUrl:scene?.generatedImage||''};
+    const response=await fetch(isImage?'/api/media/image':'/api/media/video',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||result.detail||'Provider 요청 실패');
+    if(isImage&&(result.image||result.imageUrl)){
+      const imageUrl=result.imageUrl||('data:'+(result.mimeType||'image/jpeg')+';base64,'+result.image);
+      if(scene)scene.generatedImage=imageUrl;
+      task.resultUrl=imageUrl;task.status='review';task.progress=100;task.note='이미지 생성 완료 · 결과를 검토해 주세요.';
+    }else if(result.requestId){
+      task.providerRequestId=result.requestId;task.providerModel=result.model||model;task.status='running';task.progress=25;task.note='Provider 작업 대기열에 등록됐습니다. 상태 확인을 눌러 진행 상황을 확인하세요.';
+    }else throw new Error('Provider가 결과 또는 작업 ID를 반환하지 않았습니다.');
+    task.updatedAt=now();await persist(project);render();toast('작업 큐에 생성 요청이 연결됐어요.');
+  }catch(error){task.status='failed';task.progress=0;task.note=String(error.message||error).slice(0,500);task.updatedAt=now();await persist(project);render();toast(task.note,'error');}
+}
+
+async function checkQueuedMediaTask(taskId) {
+  const project=activeProject();
+  const task=project?.tasks?.find((item)=>item.id===taskId);
+  if(!project||!task?.providerRequestId||!task.mediaAction)return;
+  const isImage=task.mediaAction.kind==='image';
+  try{
+    const response=await fetch((isImage?'/api/media/image/':'/api/media/video/')+encodeURIComponent(task.providerRequestId)+'?model='+encodeURIComponent(task.providerModel||''));
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'작업 상태 확인 실패');
+    if(result.status==='COMPLETED'){
+      const resultUrl=isImage?result.imageUrl:result.videoUrl;
+      if(!resultUrl)throw new Error('완료 응답에 결과 파일 주소가 없습니다.');
+      task.resultUrl=resultUrl;
+      const scene=project.scenes?.find((item)=>item.id===task.mediaAction.sceneId);
+      if(scene){if(isImage)scene.generatedImage=resultUrl;else scene.generatedVideo=resultUrl;}
+      task.status='review';task.progress=100;task.note=(isImage?'이미지':'영상')+' 생성 완료 · 감독 검토가 필요합니다.';delete task.providerRequestId;
+      toast('생성 결과가 작업 큐와 장면에 반영됐어요.');
+    }else if(['FAILED','CANCELLED'].includes(result.status)){
+      task.status='failed';task.progress=0;task.note='Provider 작업이 '+result.status+' 상태로 종료됐습니다.';
+    }else{task.status='running';task.progress=Math.max(task.progress||25,50);task.note='Provider에서 생성 중입니다. 잠시 후 다시 확인해 주세요.';toast('아직 생성 중이에요.');}
+    task.updatedAt=now();await persist(project);render();
+  }catch(error){task.note=String(error.message||error).slice(0,500);task.updatedAt=now();await persist(project);render();toast(task.note,'error');}
+}
+
 function renderQueue(project) {
   if (!project) return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
   const tasks = project.tasks || [];
-  return `${pageHeader('WORKFLOW QUEUE', '작업 큐', '로컬 작업과 AI Provider 연결이 필요한 작업을 구분해 확인하세요.', '<button class="button button-primary" data-action="add-task">＋ 작업 등록</button>')}<div class="queue-summary"><span class="badge badge-queued">대기 ${tasks.filter((task) => ['queued', 'ready'].includes(task.status)).length}</span><span class="badge badge-review">검토 ${tasks.filter((task) => task.status === 'review').length}</span><span class="badge badge-blocked">연결 필요 ${tasks.filter((task) => task.status === 'blocked').length}</span><span class="queue-note">작업 등록은 가능하지만 AI 생성은 Provider 연결 전 실행되지 않습니다.</span></div><div class="queue-list">${tasks.map((task) => `<article class="queue-card"><div class="queue-card-top"><span class="task-icon large">${task.kind === '이미지 생성' ? '▧' : task.kind === '시나리오' ? '▤' : '✳'}</span><span class="queue-card-title"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · 등록 ${formatDate(task.updatedAt || now())}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span><button class="icon-button danger-icon" data-action="delete-task" data-id="${escapeHtml(task.id)}" aria-label="작업 삭제">×</button></div><p>${escapeHtml(task.note || '작업 설명 없음')}</p>${task.progress ? `<div class="progress-track"><i style="width:${Math.min(100, task.progress)}%"></i></div>` : ''}<div class="queue-card-bottom"><small>진행률 ${task.progress || 0}% · ${task.status === 'blocked' ? '실행되지 않음' : '로컬 작업 항목'}</small><div>${task.status === 'blocked' || task.status === 'failed' ? `<button class="button button-quiet button-small" data-action="retry-task" data-id="${escapeHtml(task.id)}">다시 확인</button>` : ''}<select class="status-select" data-task-status="${escapeHtml(task.id)}" aria-label="작업 상태"><option value="queued" ${task.status === 'queued' ? 'selected' : ''}>대기 중</option><option value="ready" ${task.status === 'ready' ? 'selected' : ''}>실행 준비</option><option value="review" ${task.status === 'review' ? 'selected' : ''}>검토 필요</option><option value="done" ${task.status === 'done' ? 'selected' : ''}>완료</option><option value="cancelled" ${task.status === 'cancelled' ? 'selected' : ''}>취소됨</option><option value="blocked" ${task.status === 'blocked' ? 'selected' : ''}>연결 필요</option></select></div></div></article>`).join('') || '<div class="empty-inline">등록된 작업이 없습니다.</div>'}</div>`;
+  const mediaReady = (task) => task.mediaAction?.kind === 'image' ? mediaProviders.image : task.mediaAction?.kind === 'video' ? mediaProviders.video : false;
+  return `${pageHeader('WORKFLOW QUEUE', '작업 큐', 'AI가 제안하고 승인된 작업을 실행·검토하는 공간입니다.', '<button class="button button-primary" data-action="add-task">＋ 작업 등록</button>')}<div class="queue-summary"><span class="badge badge-queued">대기 ${tasks.filter((task) => ['queued', 'ready'].includes(task.status)).length}</span><span class="badge badge-review">검토 ${tasks.filter((task) => task.status === 'review').length}</span><span class="badge badge-blocked">연결 필요 ${tasks.filter((task) => task.status === 'blocked').length}</span><span class="queue-note">생성 작업은 승인 후 실행 버튼을 눌러 전송합니다.</span></div><div class="queue-list">${tasks.map((task) => `<article class="queue-card"><div class="queue-card-top"><span class="task-icon large">${task.kind === '이미지 생성' ? '▧' : task.kind === '영상 생성' ? '▶' : task.kind === '시나리오' ? '▤' : '✳'}</span><span class="queue-card-title"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.kind)} · 등록 ${formatDate(task.updatedAt || now())}</small></span><span class="badge badge-${escapeHtml(task.status)}">${statusLabel[task.status] || escapeHtml(task.status)}</span><button class="icon-button danger-icon" data-action="delete-task" data-id="${escapeHtml(task.id)}" aria-label="작업 삭제">×</button></div><p>${escapeHtml(task.note || '작업 설명 없음')}</p>${task.resultUrl ? (task.mediaAction?.kind==='image'? `<a href="${escapeHtml(task.resultUrl)}" target="_blank" rel="noopener">생성 이미지 열기</a>` : task.mediaAction?.kind==='video' ? `<a href="${escapeHtml(task.resultUrl)}" target="_blank" rel="noopener">생성 영상 열기</a>` : '') : ''}${task.progress ? `<div class="progress-track"><i style="width:${Math.min(100, task.progress)}%"></i></div>` : ''}<div class="queue-card-bottom"><small>진행률 ${task.progress || 0}% · ${task.mediaAction ? '생성 Provider 작업' : task.status === 'blocked' ? '실행되지 않음' : '로컬 작업 항목'}</small><div>${task.mediaAction && task.status === 'ready' ? `<button class="button button-primary button-small" data-action="run-media-task" data-id="${escapeHtml(task.id)}" ${mediaReady(task)?'':'disabled'}>생성 실행</button>` : ''}${task.mediaAction && task.status === 'running' && task.providerRequestId ? `<button class="button button-quiet button-small" data-action="check-media-task" data-id="${escapeHtml(task.id)}">상태 확인</button>` : ''}${task.status === 'blocked' || task.status === 'failed' ? `<button class="button button-quiet button-small" data-action="retry-task" data-id="${escapeHtml(task.id)}">다시 확인</button>` : ''}<select class="status-select" data-task-status="${escapeHtml(task.id)}" aria-label="작업 상태"><option value="queued" ${task.status === 'queued' ? 'selected' : ''}>대기 중</option><option value="ready" ${task.status === 'ready' ? 'selected' : ''}>실행 준비</option><option value="running" ${task.status === 'running' ? 'selected' : ''}>처리 중</option><option value="review" ${task.status === 'review' ? 'selected' : ''}>검토 필요</option><option value="done" ${task.status === 'done' ? 'selected' : ''}>완료</option><option value="cancelled" ${task.status === 'cancelled' ? 'selected' : ''}>취소됨</option><option value="blocked" ${task.status === 'blocked' ? 'selected' : ''}>연결 필요</option></select></div></div></article>`).join('') || '<div class="empty-inline">등록된 작업이 없습니다.</div>'}</div>`;
 }
+
 function renderAgent(project) {
   const scenes = project?.scenes || [];
   const characters = project?.characters || [];
@@ -429,6 +487,21 @@ async function applyAgentActions(actions, project) {
       if (additions.length) applied.push(`제작 단계 ${additions.length}개`);
       continue;
     }
+    if (action.type === 'queue_media_generation') {
+      const kind = action.kind === 'video' ? 'video' : action.kind === 'image' ? 'image' : '';
+      if (!kind) continue;
+      const model = String(action.model || (kind === 'image' ? 'fal-ai/gemini-3.1-flash-image-preview' : 'bytedance/seedance-2.0/text-to-video'));
+      const allowed = kind === 'image' ? ['fal-ai/gemini-3.1-flash-image-preview','cloudflare-flux'] : ['bytedance/seedance-2.0/text-to-video','bytedance/seedance-2.0/image-to-video','fal-ai/ltx-video'];
+      if (!allowed.includes(model)) continue;
+      const sceneId = String(action.sceneId || '');
+      const scene = project.scenes?.find((item) => item.id === sceneId);
+      const prompt = String(action.prompt || scene?.imagePrompt || scene?.description || '').trim().slice(0,1800);
+      if (!prompt) continue;
+      project.tasks ||= [];
+      project.tasks.unshift({id:id(),title:String(action.title || (kind==='image'?'장면 스틸 이미지 생성':'장면 영상 클립 생성')).slice(0,120),kind:kind==='image'?'이미지 생성':'영상 생성',status:'ready',progress:0,note:'AI가 제안하고 감독이 승인한 생성 작업입니다. 실행 버튼을 누르면 Provider에 요청합니다.',mediaAction:{kind,model,prompt,sceneId,aspectRatio:String(action.aspectRatio||'16:9'),resolution:String(action.resolution||(kind==='image'?'1K':'720p')),duration:String(action.duration||'5')},updatedAt:now()});
+      applied.push(kind==='image'?'이미지 생성 작업':'영상 생성 작업');
+      continue;
+    }
     if (action.type !== 'upsert_character') continue;
     const source = action.character && typeof action.character === 'object' ? action.character : {};
     const name = String(source.name || '').trim().slice(0, 80);
@@ -622,6 +695,8 @@ app.addEventListener('click', async (event) => {
     const project = activeProject(); project.tasks = (project.tasks || []).filter((task) => task.id !== button.dataset.id); scheduleSave(); render(); toast('작업을 삭제했어요.');
   }
   if (action === 'check-video') { checkSceneVideo(); return; }
+  if (action === 'run-media-task') { await executeQueuedMediaTask(button.dataset.id); return; }
+  if (action === 'check-media-task') { await checkQueuedMediaTask(button.dataset.id); return; }
   if (action === 'check-image') { checkSceneImage(); return; }
   if (action === 'retry-task') {
     const task = activeProject()?.tasks?.find((item) => item.id === button.dataset.id);
