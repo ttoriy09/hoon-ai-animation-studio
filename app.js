@@ -21,6 +21,10 @@ let mediaProviders = { image: false, video: false };
 let activeVideoJob = null;
 let activeImageJob = null;
 let lastGeneratedImage = null;
+let pendingReferenceImages = [];
+const MAX_REFERENCE_IMAGES = 8;
+const MAX_REFERENCE_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_REFERENCE_TOTAL_BYTES = 12 * 1024 * 1024;
 let saveTimer;
 
 const seedProjects = () => {
@@ -244,7 +248,7 @@ function renderAgent(project) {
   const providerLabel = { external: '외부 AI', 'cloudflare-workers-ai': 'Workers AI', none: 'AI 미연결', error: '요청 실패', pending: '응답 생성 중' };
   const statusTitle = agentApiStatus === 'online' ? '에이전트 API 연결됨' : agentApiStatus === 'checking' ? '연결 확인 중' : 'API 미연결';
   const statusDescription = agentApiStatus === 'online' ? '프로젝트별 대화 세션 사용 가능' : agentApiStatus === 'checking' ? 'Cloudflare 연결 상태를 확인하고 있어요.' : 'Worker 배포 후 AI 에이전트를 사용할 수 있어요.';
-  const messages = chat.map((message) => `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (providerLabel[message.provider] || 'HOON SHOWRUNNER') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p></div></article>`).join('');
+  const messages = chat.map((message) => { const refs = (message.attachments || []).map((item) => item.dataUrl ? `<img src="${item.dataUrl}" alt="${escapeHtml(item.name || '참고 이미지')}" />` : `<span class="mm-reference-name">▧ ${escapeHtml(item.name || '참고 이미지')}</span>`).join(''); return `<article class="mm-message ${message.role}"><span class="mm-avatar">${message.role === 'assistant' ? '✳' : '감'}</span><div class="mm-message-body"><small>${message.role === 'assistant' ? (providerLabel[message.provider] || 'HOON SHOWRUNNER') : '감독'}</small><p>${escapeHtml(message.text).replace(/\\n/g, '<br>')}</p>${refs ? `<div class="mm-message-refs">${refs}</div>` : ''}</div></article>`; }).join('');
   const workflow = project?.activeWorkflow;
   const workflowTasks = workflow?.taskIds?.map((taskId) => project.tasks?.find((task) => task.id === taskId)).filter(Boolean) || [];
   const workflowDone = workflowTasks.filter((task) => task.status === 'done').length;
@@ -254,7 +258,7 @@ function renderAgent(project) {
   const approvalCards = pendingPlans.map((plan) => `<article class="agent-approval-card"><div class="agent-approval-heading"><span>✦ 승인 대기 중</span><b>${escapeHtml(plan.title || 'AI 제작 계획')}</b></div><p>${escapeHtml(plan.summary || 'AI가 준비한 제작 변경사항을 확인해 주세요.')}</p><small>${(plan.actions || []).length}개 작업 제안 · 승인 전에는 프로젝트 데이터가 변경되지 않습니다.</small><div class="agent-approval-actions"><button class="button button-quiet button-small" data-reject-agent-plan="${escapeHtml(plan.id)}">거절</button><button class="button button-primary button-small" data-approve-agent-plan="${escapeHtml(plan.id)}">✓ 승인하고 반영</button></div></article>`).join('');
   const sceneList = scenes.map((scene, i) => `<button class="mm-scene-row ${scene.id === selected?.id ? 'active' : ''}" data-select-scene="${escapeHtml(scene.id)}"><span class="mm-scene-thumb"><i>${String(i + 1).padStart(2, '0')}</i><b>✦</b></span><span class="mm-scene-copy"><b>${escapeHtml(scene.title || `장면 ${i + 1}`)}</b><small>${escapeHtml(scene.location || scene.mood || '장소 미설정')}</small></span><span class="mm-scene-time">${escapeHtml(scene.duration || '—')}</span></button>`).join('');
   const cast = characters.map((character) => `<article class="mm-cast-card"><span class="mm-cast-avatar">${escapeHtml((character.name || '?').slice(0,1))}</span><div class="mm-cast-copy"><b>${escapeHtml(character.name || '이름 미정')}</b><small>${escapeHtml(character.age || '연령 미정')} · ${escapeHtml(character.personality || '성격 미설정')}</small></div><div class="mm-cast-actions"><button type="button" data-action="edit-character" data-id="${escapeHtml(character.id)}">수정</button><button type="button" data-action="delete-character" data-id="${escapeHtml(character.id)}" aria-label="${escapeHtml(character.name)} 삭제">삭제</button></div></article>`).join('');
-  const chatPanel = `<section class="mm-pane mm-chat-pane ${activeStudioPane === 'chat' ? 'is-active' : ''}" data-studio-panel="chat"><div class="mm-pane-head"><div><span class="eyebrow">AI SHOWRUNNER</span><h2>제작 어시스턴트</h2></div><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? 'ONLINE' : agentApiStatus === 'checking' ? 'CHECKING' : 'OFFLINE'}</span></div><div class="mm-chat-context"><span class="mm-context-orb">✳</span><div><b>${escapeHtml(project?.title || '프로젝트 미선택')}</b><small>${escapeHtml(statusDescription)}</small></div></div><div class="mm-chat-messages" id="chat-messages">${messages}</div>${approvalCards}<form id="chat-form" class="mm-chat-form"><div class="mm-suggestions"><button type="button" data-command="현재 프로젝트의 전체 스토리 구조를 분석하고 개선점을 제안해 줘.">스토리 분석</button><button type="button" data-command="첫 번째 장면의 대본과 카메라 연출을 구체화해 줘.">장면 구체화</button><button type="button" data-command="캐릭터 설정의 일관성을 점검해 줘.">캐릭터 점검</button></div><div class="mm-composer"><textarea name="message" rows="2" placeholder="작품에 관해 무엇이든 요청하세요..." aria-label="AI 에이전트 메시지"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div><div class="mm-composer-foot"><span>✦ 프로젝트 맥락을 참고해 답변합니다</span><span>Enter ↵</span></div></form></section>`;
+  const chatPanel = `<section class="mm-pane mm-chat-pane ${activeStudioPane === 'chat' ? 'is-active' : ''}" data-studio-panel="chat"><div class="mm-pane-head"><div><span class="eyebrow">AI SHOWRUNNER</span><h2>제작 어시스턴트</h2></div><span class="badge ${agentApiStatus === 'online' ? 'badge-ready' : 'badge-blocked'}">${agentApiStatus === 'online' ? 'ONLINE' : agentApiStatus === 'checking' ? 'CHECKING' : 'OFFLINE'}</span></div><div class="mm-chat-context"><span class="mm-context-orb">✳</span><div><b>${escapeHtml(project?.title || '프로젝트 미선택')}</b><small>${escapeHtml(statusDescription)}</small></div></div><div class="mm-chat-messages" id="chat-messages">${messages}</div>${approvalCards}<form id="chat-form" class="mm-chat-form"><div class="mm-suggestions"><button type="button" data-command="현재 프로젝트의 전체 스토리 구조를 분석하고 개선점을 제안해 줘.">스토리 분석</button><button type="button" data-command="첫 번째 장면의 대본과 카메라 연출을 구체화해 줘.">장면 구체화</button><button type="button" data-command="캐릭터 설정의 일관성을 점검해 줘.">캐릭터 점검</button></div><div class="mm-reference-tray" id="reference-image-tray">${pendingReferenceImages.map((item,i)=>`<div class="mm-reference-chip"><img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" /><span>${escapeHtml(item.name)}</span><button type="button" data-remove-reference="${i}" aria-label="${escapeHtml(item.name)} 삭제">×</button></div>`).join('')}</div><div class="mm-composer"><button type="button" class="mm-attach-button" data-action="add-reference-images" aria-label="참고 이미지 추가" title="참고 이미지 추가">＋</button><input id="reference-image-input" type="file" accept="image/*" multiple hidden /><textarea name="message" rows="2" placeholder="작품에 관해 무엇이든 요청하세요..." aria-label="AI 에이전트 메시지"></textarea><button type="submit" aria-label="메시지 보내기">↑</button></div><div class="mm-composer-foot"><span>✦ 참고 이미지 최대 8장 · 자동 최적화</span><span>Enter ↵</span></div></form></section>`;
   if (!project) return `${pageHeader('AI FILM WORKSPACE', '제작 스튜디오', '프로젝트를 선택하면 스토리보드와 AI 제작 어시스턴트가 열립니다.', '<button class="button button-primary" data-action="new-project">＋ 새 프로젝트</button>')}<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>`;
   return `<div class="mm-studio">
     <header class="mm-studio-top"><div class="mm-title-block"><span class="eyebrow">HOON AI · CREATIVE PRODUCTION SUITE</span><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(project.genre || '장르 미정')} <i>·</i> ${escapeHtml(project.ratio || '16:9')} <i>·</i> ${scenes.length}개 장면</p></div><div class="mm-top-controls"><span class="mm-save-indicator"><i></i> 자동 저장</span><button class="button button-quiet button-small" data-page="story">대본 편집</button><button class="button button-primary button-small" data-action="add-scene">＋ 장면 추가</button></div></header>
@@ -594,18 +598,68 @@ async function generateStoryboard() {
   finally { const current=document.querySelector('[data-action="generate-storyboard"]'); if(current){current.disabled=false;current.textContent='✦ AI 스토리보드 생성';} }
 }
 
-async function sendChat(message) {
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했습니다.'));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error('이미지 형식을 확인해 주세요.'));
+      image.onload = () => {
+        const scale = Math.min(1, 1800 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext('2d', { alpha: false }).drawImage(image, 0, 0, canvas.width, canvas.height);
+        let quality = 0.84;
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        while (dataUrl.length * 0.75 > MAX_REFERENCE_IMAGE_BYTES && quality > 0.58) {
+          quality -= 0.07;
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+        const size = Math.ceil(dataUrl.length * 0.75);
+        if (size > MAX_REFERENCE_IMAGE_BYTES) return reject(new Error('이미지 한 장의 최적화 후 용량이 2MB를 초과합니다.'));
+        resolve({ name: String(file.name || 'reference-image').slice(0, 120), type: 'image/jpeg', dataUrl, size });
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addReferenceImages(files) {
+  const chosen = Array.from(files || []).filter((file) => file.type.startsWith('image/'));
+  if (!chosen.length) return;
+  let remaining = Math.max(0, MAX_REFERENCE_IMAGES - pendingReferenceImages.length);
+  if (chosen.length > remaining) toast('참고 이미지는 한 번에 최대 8장까지 첨부할 수 있어요.', 'error');
+  for (const file of chosen.slice(0, remaining)) {
+    try {
+      const image = await loadImageFile(file);
+      const total = pendingReferenceImages.reduce((sum, item) => sum + item.size, 0);
+      if (total + image.size > MAX_REFERENCE_TOTAL_BYTES) {
+        toast('첨부 이미지 전체 용량은 최적화 후 최대 12MB까지 가능합니다.', 'error');
+        break;
+      }
+      pendingReferenceImages.push(image);
+    } catch (error) { toast(error.message || '이미지를 추가하지 못했습니다.', 'error'); }
+  }
+  render();
+}
+
+async function sendChat(message, referenceImages = pendingReferenceImages) {
   const text = String(message || '').trim();
-  if (!text) return;
+  const attachments = Array.isArray(referenceImages) ? referenceImages.slice(0, MAX_REFERENCE_IMAGES) : [];
+  if (!text && !attachments.length) return;
   const project = activeProject();
   if (!project) { toast('먼저 프로젝트를 선택해 주세요.', 'error'); return; }
   if (chatProjectId !== project.id) await loadChatHistory(project.id, { renderAfter: false });
   historyLoadToken++;
-  chat.push({ role: 'user', text });
+  chat.push({ role: 'user', text: text || '참고 이미지를 첨부했습니다.', attachments });
   chat.push({ role: 'assistant', text: '요청을 처리하고 있어요…', provider: 'pending' });
+  pendingReferenceImages = [];
   render();
   scrollChatToLatest('smooth');
-  const isLocalCommand = /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
+  const isLocalCommand = !attachments.length && /^(프로젝트 목록|프로젝트 보여줘|프로젝트 목록 확인|작업 목록|작업 목록 확인|큐 확인|장면 추가|새 장면 추가|도움말|help)$/i.test(text);
   if (isLocalCommand) {
     chat.pop();
     chat.push({ role: 'assistant', text: localCommand(text), provider: 'none' });
@@ -619,7 +673,8 @@ async function sendChat(message) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         projectId: project.id,
-        message: text,
+        message: text || '첨부한 참고 이미지들을 살펴보고 작품 제작에 반영할 수 있는 특징을 분석해 주세요.',
+        attachments: attachments.map(({name,type,dataUrl}) => ({name,type,dataUrl})),
         project: { title: project.title, description: project.description, genre: project.genre, style: project.style, scenes: project.scenes || [], characters: project.characters || [] }
       })
     });
@@ -631,8 +686,8 @@ async function sendChat(message) {
     const queued = proposed.length ? queueAgentApproval(project, proposed, 'AI 제작 실행안', result.reply || 'AI가 프로젝트 변경사항을 제안했습니다.') : false;
     const history = Array.isArray(result.history) ? result.history : [];
     chat = history.length
-      ? history.map((item) => ({ role: item.role, text: item.content || '', provider: item.provider || result.provider || 'none' }))
-      : [...chat.slice(0, -2), { role: 'user', text }, { role: 'assistant', text: String(result.reply || '응답이 비어 있습니다.'), provider: result.provider || 'none' }];
+      ? history.map((item) => ({ role: item.role, text: item.content || '', provider: item.provider || result.provider || 'none', attachments: item.attachmentNames?.map((name) => ({name})) || [] }))
+      : [...chat.slice(0, -2), { role: 'user', text: text || '참고 이미지를 첨부했습니다.', attachments: attachments.map(({name})=>({name})) }, { role: 'assistant', text: String(result.reply || '응답이 비어 있습니다.'), provider: result.provider || 'none' }];
     const last = chat[chat.length - 1];
     if (last?.role === 'assistant' && queued) last.text += '\\n\\n검토할 제작안이 준비됐어요. 아래 승인 카드를 확인해 주세요.';
     if (queued) await persist(project);
@@ -658,9 +713,12 @@ app.addEventListener('click', async (event) => {
   if (approveButton) { await approveAgentPlan(approveButton.dataset.approveAgentPlan); return; }
   const rejectButton = event.target.closest('[data-reject-agent-plan]');
   if (rejectButton) { await rejectAgentPlan(rejectButton.dataset.rejectAgentPlan); return; }
+  const removeReference = event.target.closest('[data-remove-reference]');
+  if (removeReference) { pendingReferenceImages.splice(Number(removeReference.dataset.removeReference), 1); render(); return; }
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const action = button.dataset.action;
+  if (action === 'add-reference-images') { document.querySelector('#reference-image-input')?.click(); return; }
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
   if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'agent'; activeStudioPane = 'chat'; void loadChatHistory(activeProjectId); render(); }
@@ -712,7 +770,7 @@ app.addEventListener('click', async (event) => {
 });
 app.addEventListener('submit', (event) => {
   if (event.target.id === 'project-form') { event.preventDefault(); newProject(event.target); }
-  if (event.target.id === 'chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; sendChat(message); }
+  if (event.target.id === 'chat-form') { event.preventDefault(); const input = event.target.elements.message; const message = input.value; input.value = ''; sendChat(message, pendingReferenceImages); }
   if (event.target.id === 'media-image-form') { event.preventDefault(); generateSceneImage(event.target); }
   if (event.target.id === 'media-video-form') { event.preventDefault(); requestSceneVideo(event.target); }
 });
@@ -736,6 +794,7 @@ app.addEventListener('input', (event) => {
 app.addEventListener('change', (event) => {
   const field = event.target;
   if (field.id === 'import-file' && field.files?.[0]) { importFile(field.files[0]).catch((error) => toast(`가져오지 못했습니다: ${error.message}`, 'error')); field.value = ''; }
+  if (field.id === 'reference-image-input' && field.files?.length) { addReferenceImages(field.files); field.value = ''; }
   if (field.matches('[data-task-status]')) {
     const task = activeProject()?.tasks?.find((item) => item.id === field.dataset.taskStatus);
     if (task) {
