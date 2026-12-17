@@ -2379,3 +2379,217 @@ button,a{-webkit-tap-highlight-color:transparent}
   opacity:1!important;
 }
 .agent-fullscreen .chat-canvas-drawer a{color:#b9d7ff!important}
+
+
+/* Unified dark studio theme: keep every dashboard surface in the same family as chat. */
+.app-shell{
+  background:#0e0d12!important;
+  color:#f4f5fb!important;
+}
+.app-shell .sidebar{
+  background:#0b0b10!important;
+  border-right-color:rgba(190,198,220,.12)!important;
+}
+.app-shell .main-area{background:#0e0d12!important}
+.app-shell .topbar{
+  background:rgba(14,13,18,.94)!important;
+  border-bottom-color:rgba(190,198,220,.12)!important;
+}
+.app-shell .page-content{color:#f2f4fb!important}
+.app-shell .panel,
+.app-shell .stat-card,
+.app-shell .project-switcher,
+.app-shell .project-card,
+.app-shell .queue-card,
+.app-shell .story-summary,
+.app-shell .scene-card,
+.app-shell .character-card,
+.app-shell .media-generation-card,
+.app-shell .media-provider-summary,
+.app-shell .media-library,
+.app-shell .settings-panel,
+.app-shell .task-row,
+.app-shell .current-project,
+.app-shell .agent-strip{
+  background:#17171e!important;
+  border-color:#30313d!important;
+  color:#f1f3fa!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.18)!important;
+}
+.app-shell .project-card:hover{background:#20202a!important}
+.app-shell .welcome-banner{
+  background:radial-gradient(ellipse at 80% 45%,rgba(111,90,183,.2),transparent 42%),linear-gradient(110deg,#171720,#121923)!important;
+  border-color:#343044!important;
+}
+.app-shell .agent-strip{background:linear-gradient(100deg,#1b1928,#14202a)!important}
+.app-shell .project-art,
+.app-shell .mini-cover,
+.app-shell .task-icon,
+.app-shell .stat-icon{
+  border-color:#3b3c4c!important;
+}
+.app-shell input,
+.app-shell textarea,
+.app-shell select{
+  background:#11131c!important;
+  color:#f5f7ff!important;
+  border-color:#3a4052!important;
+}
+.app-shell input::placeholder,
+.app-shell textarea::placeholder{color:#aab4c9!important;opacity:1}
+.app-shell .nav-link{color:#c4c8d6!important}
+.app-shell .nav-link:hover,
+.app-shell .nav-link.active{background:#20202b!important;color:#fff!important}
+.app-shell .footer-note{color:#aab2c4!important}
+
+/* Match the reference's full-screen chat composition and give Canvas more room. */
+.agent-fullscreen{
+  min-height:100dvh!important;
+  height:100dvh!important;
+  width:100%!important;
+  max-width:none!important;
+  margin:0!important;
+  padding:0!important;
+  gap:0!important;
+  overflow:hidden!important;
+  background:#0e0d12!important;
+  color:#f4f5fb!important;
+}
+.agent-fullscreen .chat-appbar{
+  min-height:76px!important;
+  padding:10px clamp(14px,3vw,34px)!important;
+  background:rgba(14,13,18,.96)!important;
+  border-bottom:1px solid rgba(190,198,220,.12)!important;
+}
+.agent-fullscreen .chat-appbar-brand b{color:#fff!important;letter-spacing:.04em}
+.agent-fullscreen .chat-appbar-brand small{color:#b8bdcc!important}
+.agent-fullscreen .chat-menu-trigger,
+.agent-fullscreen .chat-canvas-trigger,
+.agent-fullscreen .chat-exit-trigger{
+  color:#f1f3fa!important;
+  background:#1b1b23!important;
+  border:1px solid #383945!important;
+}
+.agent-fullscreen .chat-main-column{
+  min-height:0!important;
+  flex:1 1 auto!important;
+  background:#0e0d12!important;
+}
+.agent-fullscreen .agent-chat-messages{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:22px clamp(16px,5vw,68px) 26px!important;
+  gap:20px!important;
+  background:#0e0d12!important;
+}
+.agent-fullscreen .agent-chat-messages .mm-message{max-width:min(920px,94%)!important}
+.agent-fullscreen .agent-chat-messages .mm-message.assistant{align-self:flex-start}
+.agent-fullscreen .agent-chat-messages .mm-message.user{align-self:flex-end}
+.agent-fullscreen .agent-chat-composer{
+  flex:0 0 auto!important;
+  margin:0 clamp(14px,3vw,34px) max(14px,env(safe-area-inset-bottom))!important;
+  background:rgba(24,24,31,.94)!important;
+  border:1px solid #3a3b47!important;
+}
+.agent-fullscreen .agent-chat-composer .chat-composer-disclaimer{color:#aeb4c5!important}
+
+/* Canvas expands into a large editing workspace instead of a narrow side drawer. */
+.agent-fullscreen .chat-canvas-drawer{
+  width:min(1080px,88vw)!important;
+  max-width:none!important;
+  padding:26px clamp(22px,3vw,38px)!important;
+  background:#10131d!important;
+  border-left:1px solid #343c50!important;
+  box-shadow:-24px 0 80px rgba(0,0,0,.48)!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-drawer-heading{
+  min-height:62px!important;
+  padding-bottom:18px!important;
+  border-bottom:1px solid #30384a!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-drawer-heading h2{font-size:24px!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-tabs{
+  gap:10px!important;
+  padding:18px 0!important;
+  border-bottom:1px solid #30384a!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-tabs button{
+  min-height:48px!important;
+  padding:0 18px!important;
+  border-radius:14px!important;
+  font-size:13px!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-content{
+  min-height:0!important;
+  padding:24px 4px 40px!important;
+  overflow:auto!important;
+  -webkit-overflow-scrolling:touch;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-section-head{margin-bottom:18px!important;gap:18px!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-section-head h3{font-size:24px!important;margin:8px 0!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-section-head p{font-size:14px!important;line-height:1.7!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-list{gap:14px!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-list-card{
+  min-height:104px!important;
+  padding:20px!important;
+  gap:16px!important;
+  border-radius:18px!important;
+  background:#1a2233!important;
+  border-color:#35435c!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-list-card b{font-size:16px!important;color:#f4f6ff!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-list-card p{font-size:14px!important;line-height:1.75!important;color:#d5deef!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-list-card small{font-size:12px!important;color:#b8c7df!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-index,
+.agent-fullscreen .chat-canvas-drawer .canvas-character-avatar{
+  width:48px!important;height:48px!important;min-width:48px!important;
+  border-radius:14px!important;font-size:16px!important;
+  background:#30365a!important;color:#e6e3ff!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-overview{
+  padding:22px!important;margin:22px 0!important;
+  background:#182237!important;border-color:#35435c!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-heading b{font-size:16px!important;color:#fff!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card{
+  min-height:145px!important;padding:18px!important;
+  border-radius:16px!important;background:#202a40!important;border-color:#3a4a65!important;
+}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>b{font-size:15px!important;color:#fff!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>p{font-size:13px!important;line-height:1.7!important;color:#d3def0!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-sequence-card>small{font-size:11px!important;color:#b5c5df!important}
+.agent-fullscreen .chat-canvas-drawer .storyboard-idea-form{
+  padding:20px!important;gap:12px!important;margin:20px 0!important;
+  border-radius:18px!important;background:#1a2233!important;border-color:#35435c!important;
+}
+.agent-fullscreen .chat-canvas-drawer .storyboard-idea-form label{font-size:13px!important;color:#e8edfa!important}
+.agent-fullscreen .chat-canvas-drawer .storyboard-idea-form textarea{
+  min-height:130px!important;padding:15px!important;font-size:14px!important;line-height:1.7!important;
+  border-radius:14px!important;background:#101827!important;color:#fff!important;border-color:#536687!important;
+}
+.agent-fullscreen .chat-canvas-drawer .storyboard-idea-form button{min-height:50px!important;font-size:13px!important}
+.agent-fullscreen .chat-canvas-drawer .canvas-empty{
+  padding:30px!important;border:1px dashed #485873!important;border-radius:16px!important;
+  color:#c4d0e5!important;background:#182237!important;font-size:14px!important;line-height:1.8!important;
+}
+@media(max-width:700px){
+  .app-shell .page-content{padding:18px 14px 28px!important}
+  .agent-fullscreen .chat-appbar{min-height:66px!important;padding:8px 12px!important}
+  .agent-fullscreen .agent-chat-messages{padding:16px 13px 20px!important}
+  .agent-fullscreen .agent-chat-messages .mm-message{max-width:96%!important}
+  .agent-fullscreen .agent-chat-composer{margin:0 10px max(10px,env(safe-area-inset-bottom))!important}
+  .agent-fullscreen .chat-canvas-drawer{
+    width:100vw!important;max-width:100vw!important;
+    padding:16px 14px max(22px,env(safe-area-inset-bottom))!important;
+  }
+  .agent-fullscreen .chat-canvas-drawer .canvas-drawer-heading h2{font-size:21px!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-content{padding:18px 2px 34px!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-section-head h3{font-size:21px!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-list-card{min-height:96px!important;padding:16px!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-list-card b{font-size:15px!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-list-card p{font-size:13px!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-sequence-grid{grid-template-columns:1fr!important}
+  .agent-fullscreen .chat-canvas-drawer .canvas-sequence-card{min-height:120px!important}
+}
