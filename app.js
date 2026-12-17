@@ -312,6 +312,34 @@ async function checkSceneVideo() {
   } catch (error) { if (target) target.innerHTML = '<p class="media-error">' + escapeHtml(error.message) + '</p><button class="button button-quiet" data-action="check-video">다시 시도</button>'; toast(error.message, 'error'); }
 }
 
+async function applyAgentActions(actions, project) {
+  if (!Array.isArray(actions) || !project) return [];
+  const applied = [];
+  for (const action of actions.slice(0, 10)) {
+    if (!action || action.type !== 'upsert_character') continue;
+    const source = action.character && typeof action.character === 'object' ? action.character : {};
+    const name = String(source.name || '').trim().slice(0, 80);
+    if (!name) continue;
+    project.characters ||= [];
+    const existing = project.characters.find((item) => String(item.name || '').trim().toLocaleLowerCase() === name.toLocaleLowerCase());
+    const target = existing || { id: id(), name, age: '', personality: '', appearance: '', voice: '', notes: '' };
+    for (const field of ['age', 'personality', 'appearance', 'voice', 'notes']) {
+      if (typeof source[field] === 'string' && source[field].trim()) target[field] = source[field].trim().slice(0, field === 'appearance' ? 1200 : 800);
+    }
+    target.name = name;
+    if (!existing) project.characters.push(target);
+    applied.push(name);
+  }
+  if (applied.length) {
+    const uniqueNames = [...new Set(applied)];
+    await persist(project);
+    render();
+    toast(`캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
+    return uniqueNames;
+  }
+  return [];
+}
+
 async function sendChat(message) {
   const text = String(message || '').trim();
   if (!text) return;
@@ -351,8 +379,13 @@ async function sendChat(message) {
     if (!response.ok) throw new Error(result.error || `에이전트 API 오류(${response.status})`);
     agentApiStatus = 'online';
     agentApiProvider = result.provider || 'none';
+    const applied = await applyAgentActions(result.actions, project);
     chat.pop();
-    chat.push({ role: 'assistant', text: result.reply || '응답이 비어 있습니다.', provider: result.provider || 'none' });
+    const replyText = String(result.reply || '응답이 비어 있습니다.');
+    const actionNote = applied.length
+      ? `\\n\\n✓ 캐릭터 보드에 반영했어요: ${applied.join(', ')}`
+      : '';
+    chat.push({ role: 'assistant', text: replyText + actionNote, provider: result.provider || 'none' });
   } catch (error) {
     chat.pop();
     const reply = `Cloudflare 에이전트에 연결하지 못했습니다. ${error.message}\\n\\n일반 AI 답변은 생성되지 않았습니다. Worker를 배포한 뒤 다시 시도해 주세요.`;
