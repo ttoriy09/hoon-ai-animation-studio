@@ -19,6 +19,7 @@ let agentApiStatus = 'checking';
 let agentApiProvider = '확인 중';
 let mediaProviders = { image: false, video: false };
 let activeVideoJob = null;
+let activeImageJob = null;
 let lastGeneratedImage = null;
 let saveTimer;
 
@@ -204,21 +205,23 @@ function renderAgent(project) {
 }
 
 function renderMedia(project) {
-  if (!project) return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
-  const scenes = project.scenes || [];
-  const selected = scenes.find((scene) => scene.id === selectedSceneId) || scenes[0];
-  const prompt = selected && selected.imagePrompt || [project.style, selected && selected.description, selected && selected.location].filter(Boolean).join(', ');
-  const sceneImage = selected && selected.generatedImage || lastGeneratedImage;
-  return `${pageHeader('GENERATIVE MEDIA LAB', '이미지 · 영상 생성', '장면별 스틸 이미지를 만들고 LTX Video로 영상 생성 작업을 요청합니다.', '')}
-  <div class="media-provider-strip"><span><i class="${mediaProviders.image ? 'online' : ''}"></i><b>이미지</b> ${mediaProviders.image ? 'Workers AI 연결됨' : 'Workers AI 바인딩 확인 필요'}</span><span><i class="${mediaProviders.video ? 'online' : ''}"></i><b>영상</b> ${mediaProviders.video ? 'fal.ai 연결됨' : 'FAL_KEY Secret 필요'}</span></div>
+  if(!project)return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
+  const scenes=project.scenes||[];
+  const selected=scenes.find((scene)=>scene.id===selectedSceneId)||scenes[0];
+  const prompt=selected&&selected.imagePrompt||[project.style,selected&&selected.description,selected&&selected.location].filter(Boolean).join(', ');
+  const sceneImage=selected&&selected.generatedImage||lastGeneratedImage;
+  const imageModel=project.selectedImageModel||'fal-ai/gemini-3.1-flash-image-preview';
+  const videoModel=project.selectedVideoModel||'bytedance/seedance-2.0/us/text-to-video';
+  return `${pageHeader('GENERATIVE MEDIA LAB','이미지 · 영상 생성','검증된 모델을 선택해 장면 스틸 이미지와 영상 클립을 생성합니다.','')}
+  <div class="media-provider-strip"><span><i class="${mediaProviders.image?'online':''}"></i><b>이미지 API</b> ${mediaProviders.image?'설정 확인됨':'FAL_KEY 또는 Workers AI 설정 필요'}</span><span><i class="${mediaProviders.video?'online':''}"></i><b>영상 API</b> ${mediaProviders.video?'설정 확인됨':'FAL_KEY Secret 필요'}</span><span class="media-hint">API 설정 확인은 실제 생성 성공을 보장하지 않습니다.</span></div>
   <div class="media-grid">
-    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">01 · IMAGE GENERATION</span><span class="badge ${mediaProviders.image ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.image ? 'READY' : 'SETUP REQUIRED'}</span></div><h2>스토리보드 스틸 이미지</h2><p class="muted">Cloudflare Workers AI의 FLUX 모델로 이미지를 생성합니다.</p>
-      <form id="media-image-form"><label>대상 장면<select name="sceneId"><option value="">장면에 연결하지 않음</option>${scenes.map((scene) => `<option value="${escapeHtml(scene.id)}" ${scene.id === selected?.id ? 'selected' : ''}>${escapeHtml(scene.title)}</option>`).join('')}</select></label><label>이미지 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="구도, 캐릭터 외형, 조명, 배경, 그림체를 구체적으로 입력하세요.">${escapeHtml(prompt)}</textarea></label><div class="media-hint">기본 출력: FLUX Schnell 모델 기본 해상도 · 프롬프트 기반</div><button class="button button-primary" type="submit" ${mediaProviders.image ? '' : 'disabled'}>✦ 이미지 생성</button></form>
-      <div id="media-image-result" class="media-result">${sceneImage ? `<img src="${sceneImage}" alt="최근 생성된 스틸 이미지"><a href="${sceneImage}" download="hoon-storyboard.jpg">이미지 저장</a>` : '<div class="media-placeholder">생성한 이미지가 여기에 표시됩니다.</div>'}</div></section>
-    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">02 · VIDEO GENERATION</span><span class="badge ${mediaProviders.video ? 'badge-ready' : 'badge-blocked'}">${mediaProviders.video ? 'READY' : 'SETUP REQUIRED'}</span></div><h2>LTX Video 장면 생성</h2><p class="muted">fal.ai의 LTX Video 큐에 영상 생성 작업을 제출합니다. 사용량에 따라 비용이 발생할 수 있습니다.</p>
-      <form id="media-video-form"><input type="hidden" name="sceneId" value="${escapeHtml(selected?.id || '')}"><label>영상 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="카메라 움직임, 캐릭터 동작, 배경 움직임을 입력하세요.">${escapeHtml([selected?.description, selected?.camera, project.style].filter(Boolean).join('. '))}</textarea></label><div class="media-hint">${sceneImage ? '선택한 장면의 생성 이미지를 첫 프레임으로 사용해 이미지→영상으로 변환합니다.' : '선택 장면에 생성 이미지가 없으면 텍스트→영상으로 생성합니다.'}</div><div class="media-hint">기본 출력: 16:9 · LTX Video · 텍스트 기반 생성</div><button class="button button-primary" type="submit" ${mediaProviders.video ? '' : 'disabled'}>▶ 영상 생성 요청</button></form>
-      <div id="media-video-result" class="media-result">${activeVideoJob ? `<p>작업 ID: ${escapeHtml(activeVideoJob.requestId)}</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>` : '<div class="media-placeholder">영상 생성 결과가 여기에 표시됩니다.</div>'}</div></section>
-  </div><div class="media-footnote">이미지는 Workers AI 계정 활성화 및 사용량 한도가 필요합니다. 영상은 Worker Secret FAL_KEY와 fal.ai 계정이 필요합니다. API 키는 브라우저에 저장하지 않습니다. 미디어 라이브러리와 영상 편집 타임라인은 아직 후속 작업입니다.</div>`;
+    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">01 · IMAGE GENERATION</span><span class="badge ${mediaProviders.image?'badge-ready':'badge-blocked'}">${mediaProviders.image?'READY':'SETUP REQUIRED'}</span></div><h2>스토리보드 스틸 이미지</h2><p class="muted">Gemini Flash Image 또는 Cloudflare FLUX를 선택할 수 있습니다.</p>
+      <form id="media-image-form"><label>이미지 모델<select name="model"><option value="fal-ai/gemini-3.1-flash-image-preview" ${imageModel==='fal-ai/gemini-3.1-flash-image-preview'?'selected':''}>Gemini 3.1 Flash Image · 고품질</option><option value="cloudflare-flux" ${imageModel==='cloudflare-flux'?'selected':''}>FLUX.1 Schnell · Cloudflare Workers AI</option></select></label><label>대상 장면<select name="sceneId"><option value="">장면에 연결하지 않음</option>${scenes.map((scene)=>`<option value="${escapeHtml(scene.id)}" ${scene.id===selected?.id?'selected':''}>${escapeHtml(scene.title)}</option>`).join('')}</select></label><label>화면 비율<select name="aspectRatio"><option>16:9</option><option>1:1</option><option>9:16</option><option>4:3</option></select></label><label>해상도<select name="resolution"><option>1K</option><option>2K</option><option>4K</option></select></label><label>이미지 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="구도, 캐릭터 외형, 조명, 배경, 그림체를 구체적으로 입력하세요.">${escapeHtml(prompt)}</textarea></label><div class="media-hint">Gemini Flash Image는 fal.ai API 키가 필요하며 사용량에 따라 비용이 발생할 수 있습니다.</div><button class="button button-primary" type="submit" ${mediaProviders.image?'':'disabled'}>✦ 이미지 생성</button></form>
+      <div id="media-image-result" class="media-result">${sceneImage?`<img src="${escapeHtml(sceneImage)}" alt="생성된 스틸 이미지"><a href="${escapeHtml(sceneImage)}" target="_blank" rel="noopener">이미지 열기 / 저장</a>`:activeImageJob?`<p>작업 ID: ${escapeHtml(activeImageJob.requestId)}</p><button class="button button-quiet" data-action="check-image">생성 상태 확인</button>`:'<div class="media-placeholder">생성한 이미지가 여기에 표시됩니다.</div>'}</div></section>
+    <section class="panel media-panel"><div class="media-panel-head"><span class="eyebrow">02 · VIDEO GENERATION</span><span class="badge ${mediaProviders.video?'badge-ready':'badge-blocked'}">${mediaProviders.video?'READY':'SETUP REQUIRED'}</span></div><h2>AI 영상 생성</h2><p class="muted">Seedance 2.0 또는 LTX Video로 짧은 장면 클립을 생성합니다.</p>
+      <form id="media-video-form"><input type="hidden" name="sceneId" value="${escapeHtml(selected?.id||'')}"><label>영상 모델<select name="model"><option value="bytedance/seedance-2.0/us/text-to-video" ${videoModel.includes('seedance-2.0')?'selected':''}>Seedance 2.0 · 멀티모달 시네마틱</option><option value="fal-ai/ltx-video" ${videoModel==='fal-ai/ltx-video'?'selected':''}>LTX Video · 경량 영상</option></select></label><label>영상 길이<select name="duration"><option value="5">5초</option><option value="8">8초</option><option value="10">10초</option></select></label><label>해상도<select name="resolution"><option value="720p">720p</option><option value="480p">480p</option><option value="1080p">1080p</option></select></label><label>영상 프롬프트<textarea name="prompt" rows="5" maxlength="1800" required placeholder="카메라 움직임, 캐릭터 동작, 배경 움직임을 입력하세요.">${escapeHtml([selected?.description,selected?.camera,project.style].filter(Boolean).join('. '))}</textarea></label><div class="media-hint">${sceneImage?'선택 장면의 참조 이미지가 있으면 이미지→영상으로 요청합니다.':'참조 이미지가 없으면 텍스트→영상으로 요청합니다.'}</div><div class="media-hint">외부 API 사용료가 발생할 수 있으며, 생성 전에 계정의 요금과 잔액을 확인하세요.</div><button class="button button-primary" type="submit" ${mediaProviders.video?'':'disabled'}>▶ 영상 생성 요청</button></form>
+      <div id="media-video-result" class="media-result">${activeVideoJob?`<p>작업 ID: ${escapeHtml(activeVideoJob.requestId)}</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>`:'<div class="media-placeholder">영상 생성 결과가 여기에 표시됩니다.</div>'}</div></section>
+  </div><div class="media-footnote">이미지·영상 모델은 fal.ai FAL_KEY 또는 Cloudflare Workers AI 설정이 필요합니다. API 키는 브라우저에 저장하지 않습니다. 모델 목록은 API 문서 기준이며, 실제 실행 가능 여부는 계정 권한·결제·지역·Provider 상태에 따라 달라질 수 있습니다.</div>`;
 }
 
 function renderSettings() {
@@ -315,43 +318,93 @@ function localCommand(message) {
   return '이 요청은 로컬 명령 범위를 벗어납니다. 대화형 AI Provider가 연결되지 않아 대본 생성, 분석, 이미지·영상 생성은 실행하지 않았어요. “도움말”을 입력하면 현재 가능한 로컬 명령을 볼 수 있습니다.';
 }
 async function generateSceneImage(form) {
-  const data = new FormData(form); const prompt = String(data.get('prompt') || '').trim(); if (!prompt) return toast('이미지 프롬프트를 입력해 주세요.', 'error');
-  const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = '이미지 생성 중…';
+  const data = new FormData(form);
+  const prompt = String(data.get('prompt') || '').trim();
+  const model = String(data.get('model') || 'fal-ai/gemini-3.1-flash-image-preview');
+  if (!prompt) return toast('이미지 프롬프트를 입력해 주세요.', 'error');
+  const button = form.querySelector('button[type="submit"]');
+  if (button) { button.disabled = true; button.textContent = '이미지 생성 요청 중…'; }
   try {
-    const response = await fetch('/api/media/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, imageData: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage || '' }) }); const result = await response.json();
+    const response = await fetch('/api/media/image', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ prompt, model, aspectRatio:String(data.get('aspectRatio') || '16:9'), resolution:String(data.get('resolution') || '1K') }) });
+    const result = await response.json();
     if (!response.ok) throw new Error(result.error || result.detail || '이미지 생성 실패');
-    lastGeneratedImage = 'data:' + (result.mimeType || 'image/jpeg') + ';base64,' + result.image;
-    const target = document.querySelector('#media-image-result'); if (target) target.innerHTML = '<img src="' + lastGeneratedImage + '" alt="생성된 스토리보드 이미지"><a href="' + lastGeneratedImage + '" download="hoon-storyboard.jpg">이미지 저장</a>';
-    const sceneId = String(data.get('sceneId') || ''); const scene = activeProject()?.scenes?.find((item) => item.id === sceneId);
-    if (scene) { scene.generatedImage = lastGeneratedImage; scene.imagePrompt = prompt; await persist(); }
-    mediaProviders.image = true; toast('이미지 생성이 완료됐어요.');
-  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.image; button.textContent = '✦ 이미지 생성'; } }
+    if (result.requestId) {
+      activeImageJob = { requestId:result.requestId, model:result.model || model, sceneId:String(data.get('sceneId') || ''), prompt, status:result.status || 'IN_QUEUE' };
+      const target=document.querySelector('#media-image-result');
+      if(target) target.innerHTML='<p>이미지 생성 작업이 접수됐어요. 상태를 확인해 주세요.</p><button class="button button-quiet" data-action="check-image">생성 상태 확인</button>';
+      toast('이미지 생성 작업을 접수했어요.');
+    } else if (result.imageUrl || result.image) {
+      const imageUrl = result.imageUrl || ('data:'+(result.mimeType||'image/jpeg')+';base64,'+result.image);
+      await saveGeneratedSceneImage(String(data.get('sceneId') || ''), imageUrl, prompt);
+      const target=document.querySelector('#media-image-result');
+      if(target) target.innerHTML='<img src="'+escapeHtml(imageUrl)+'" alt="생성된 스토리보드 이미지"><a href="'+escapeHtml(imageUrl)+'" download="hoon-storyboard.png">이미지 저장</a>';
+      toast('이미지 생성이 완료됐어요.');
+    } else throw new Error('이미지 Provider가 결과 또는 작업 ID를 반환하지 않았습니다.');
+  } catch(error) { toast(error.message,'error'); }
+  finally { if(button){button.disabled=false;button.textContent='✦ 이미지 생성';} }
+}
+
+async function saveGeneratedSceneImage(sceneId, imageUrl, prompt) {
+  const project=activeProject();
+  const scene=project?.scenes?.find((item)=>item.id===sceneId);
+  if(scene){scene.generatedImage=imageUrl;scene.imagePrompt=prompt;await persist(project);}
+  lastGeneratedImage=imageUrl;
+}
+
+async function checkSceneImage() {
+  if(!activeImageJob?.requestId) return toast('확인할 이미지 작업이 없습니다.','error');
+  const target=document.querySelector('#media-image-result');
+  if(target) target.innerHTML='<div class="media-placeholder">이미지 상태를 확인하고 있어요…</div>';
+  try {
+    const response=await fetch('/api/media/image/'+encodeURIComponent(activeImageJob.requestId)+'?model='+encodeURIComponent(activeImageJob.model));
+    const result=await response.json();
+    if(!response.ok) throw new Error(result.error||'이미지 상태 확인 실패');
+    activeImageJob.status=result.status;
+    if(result.status==='COMPLETED'&&result.imageUrl){
+      await saveGeneratedSceneImage(activeImageJob.sceneId,result.imageUrl,activeImageJob.prompt);
+      if(target) target.innerHTML='<img src="'+escapeHtml(result.imageUrl)+'" alt="생성된 스토리보드 이미지"><a href="'+escapeHtml(result.imageUrl)+'" target="_blank" rel="noopener">이미지 열기 / 저장</a>';
+      activeImageJob=null;toast('이미지 생성이 완료됐어요.');
+    } else if(target) {target.innerHTML='<p>현재 상태: '+escapeHtml(result.status||'IN_PROGRESS')+'</p><button class="button button-quiet" data-action="check-image">다시 확인</button>';}
+  } catch(error){if(target)target.innerHTML='<p class="media-error">'+escapeHtml(error.message)+'</p><button class="button button-quiet" data-action="check-image">다시 시도</button>';toast(error.message,'error');}
 }
 
 async function requestSceneVideo(form) {
-  const data = new FormData(form); const prompt = String(data.get('prompt') || '').trim(); if (!prompt) return toast('영상 프롬프트를 입력해 주세요.', 'error');
-  const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = '요청 제출 중…';
-  try {
-    const response = await fetch('/api/media/video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) }); const result = await response.json();
-    if (!response.ok) throw new Error(result.error || result.detail || '영상 생성 요청 실패');
-    activeVideoJob = { requestId: result.requestId, status: result.status, model: result.model, prompt, mode: activeProject()?.scenes?.find((scene) => scene.id === String(data.get('sceneId') || ''))?.generatedImage ? 'image' : 'text' };
-    const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<p>작업이 접수됐어요. ID: ' + escapeHtml(result.requestId) + '</p><p class="muted">상태: ' + escapeHtml(result.status) + '</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
-    mediaProviders.video = true; toast('영상 생성 작업을 접수했어요. 완료까지 시간이 걸릴 수 있어요.');
-  } catch (error) { toast(error.message, 'error'); } finally { if (button) { button.disabled = !mediaProviders.video; button.textContent = '▶ 영상 생성 요청'; } }
+  const data=new FormData(form);
+  const prompt=String(data.get('prompt')||'').trim();
+  const model=String(data.get('model')||'bytedance/seedance-2.0/us/text-to-video');
+  const sceneId=String(data.get('sceneId')||'');
+  const scene=activeProject()?.scenes?.find((item)=>item.id===sceneId);
+  if(!prompt)return toast('영상 프롬프트를 입력해 주세요.','error');
+  const button=form.querySelector('button[type="submit"]');
+  if(button){button.disabled=true;button.textContent='영상 생성 요청 중…';}
+  try{
+    const response=await fetch('/api/media/video',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt,model,imageUrl:scene?.generatedImage||'',duration:String(data.get('duration')||'5'),resolution:String(data.get('resolution')||'720p')})});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||result.detail||'영상 생성 요청 실패');
+    activeVideoJob={requestId:result.requestId,status:result.status,model:result.model||model,prompt,sceneId};
+    const target=document.querySelector('#media-video-result');
+    if(target)target.innerHTML='<p>영상 생성 작업이 접수됐어요. ID: '+escapeHtml(result.requestId)+'</p><p class="muted">모델: '+escapeHtml(result.model||model)+' · 상태: '+escapeHtml(result.status)+'</p><button class="button button-quiet" data-action="check-video">생성 상태 확인</button>';
+    toast('영상 생성 작업을 접수했어요. 사용량에 따라 비용이 발생할 수 있어요.');
+  }catch(error){toast(error.message,'error');}
+  finally{if(button){button.disabled=false;button.textContent='▶ 영상 생성 요청';}}
 }
 
 async function checkSceneVideo() {
-  if (!activeVideoJob?.requestId) return toast('확인할 영상 작업이 없습니다.', 'error');
-  const target = document.querySelector('#media-video-result'); if (target) target.innerHTML = '<div class="media-placeholder">영상 상태를 확인하고 있어요…</div>';
-  try {
-    const response = await fetch('/api/media/video/' + encodeURIComponent(activeVideoJob.requestId) + (activeVideoJob.mode === 'image' ? '?mode=image' : '')); const result = await response.json(); if (!response.ok) throw new Error(result.error || '상태 확인 실패');
-    activeVideoJob.status = result.status;
-    if (result.status === 'COMPLETED' && result.videoUrl) {
-      if (target) target.innerHTML = '<video controls playsinline src="' + escapeHtml(result.videoUrl) + '"></video><a href="' + escapeHtml(result.videoUrl) + '" target="_blank" rel="noopener">영상 열기 / 저장</a>';
-      const project = activeProject(); if (project) { project.tasks ||= []; project.tasks.unshift({ id: id(), title: 'LTX Video 생성 결과', kind: '영상 생성', status: 'review', progress: 100, note: 'fal.ai 결과 링크 생성 완료', resultUrl: result.videoUrl, updatedAt: now() }); await persist(project); }
-      toast('영상 생성이 완료됐어요.');
-    } else if (target) { target.innerHTML = '<p>현재 상태: ' + escapeHtml(result.status || 'IN_PROGRESS') + '</p><button class="button button-quiet" data-action="check-video">다시 확인</button>'; toast('아직 영상 생성 중이에요.'); }
-  } catch (error) { if (target) target.innerHTML = '<p class="media-error">' + escapeHtml(error.message) + '</p><button class="button button-quiet" data-action="check-video">다시 시도</button>'; toast(error.message, 'error'); }
+  if(!activeVideoJob?.requestId)return toast('확인할 영상 작업이 없습니다.','error');
+  const target=document.querySelector('#media-video-result');
+  if(target)target.innerHTML='<div class="media-placeholder">영상 상태를 확인하고 있어요…</div>';
+  try{
+    const response=await fetch('/api/media/video/'+encodeURIComponent(activeVideoJob.requestId)+'?model='+encodeURIComponent(activeVideoJob.model));
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'상태 확인 실패');
+    activeVideoJob.status=result.status;
+    if(result.status==='COMPLETED'&&result.videoUrl){
+      if(target)target.innerHTML='<video controls playsinline src="'+escapeHtml(result.videoUrl)+'"></video><a href="'+escapeHtml(result.videoUrl)+'" target="_blank" rel="noopener">영상 열기 / 저장</a>';
+      const project=activeProject();
+      if(project){project.tasks||=[];project.tasks.unshift({id:id(),title:(activeVideoJob.model.includes('seedance')?'Seedance 2.0':'LTX Video')+' 생성 결과',kind:'영상 생성',status:'review',progress:100,note:'영상 Provider 결과 생성 완료 · 감독 검토 필요',resultUrl:result.videoUrl,updatedAt:now()});await persist(project);}
+      activeVideoJob=null;toast('영상 생성이 완료됐어요.');
+    }else if(target){target.innerHTML='<p>현재 상태: '+escapeHtml(result.status||'IN_PROGRESS')+'</p><button class="button button-quiet" data-action="check-video">다시 확인</button>';toast('아직 영상 생성 중이에요.');}
+  }catch(error){if(target)target.innerHTML='<p class="media-error">'+escapeHtml(error.message)+'</p><button class="button button-quiet" data-action="check-video">다시 시도</button>';toast(error.message,'error');}
 }
 
 async function applyAgentActions(actions, project) {
@@ -366,7 +419,7 @@ async function applyAgentActions(actions, project) {
         description: String(scene.description || '').slice(0, 1200), dialogue: String(scene.dialogue || '').slice(0, 1200),
         camera: String(scene.camera || '').slice(0, 500), imagePrompt: String(scene.imagePrompt || '').slice(0, 1200), status: 'planning'
       }));
-      if (nextScenes.length) { project.scenes = nextScenes; selectedSceneId = nextScenes[0].id; applied.push(`스토리보드 ${nextScenes.length}개 장면`); }
+      if (nextScenes.length) { project.scenes = nextScenes; selectedSceneId = nextScenes[0].id; applied.push(`스토리보드 ${nextScenes.length}개 장면`); project.tasks ||= []; project.tasks.unshift({ id:id(), title:`스토리보드 ${nextScenes.length}개 장면 반영`, kind:'스토리보드', status:'ready', progress:0, note:'승인된 AI 장면 구성을 반영했습니다. 장면별 이미지 제작 전 검토가 필요합니다.', updatedAt:now() }); }
       continue;
     }
     if (action.type === 'create_workflow' && Array.isArray(action.tasks)) {
@@ -388,6 +441,7 @@ async function applyAgentActions(actions, project) {
     }
     target.name = name;
     if (!existing) project.characters.push(target);
+    project.tasks ||= []; project.tasks.unshift({ id:id(), title:`캐릭터 보드: ${name}`, kind:'캐릭터', status:'ready', progress:0, note:'승인된 캐릭터 설정을 반영했습니다. 감독 검토가 필요합니다.', updatedAt:now() });
     applied.push(name);
   }
   if (!applied.length) return [];
@@ -568,6 +622,7 @@ app.addEventListener('click', async (event) => {
     const project = activeProject(); project.tasks = (project.tasks || []).filter((task) => task.id !== button.dataset.id); scheduleSave(); render(); toast('작업을 삭제했어요.');
   }
   if (action === 'check-video') { checkSceneVideo(); return; }
+  if (action === 'check-image') { checkSceneImage(); return; }
   if (action === 'retry-task') {
     const task = activeProject()?.tasks?.find((item) => item.id === button.dataset.id);
     if (task) { task.status = 'blocked'; task.progress = 0; task.note = 'Provider 미연결 상태를 확인했습니다. 작업은 실행되지 않았습니다.'; scheduleSave(); render(); toast('Provider 연결 전이라 실행할 수 없어요.', 'error'); }
@@ -607,6 +662,8 @@ app.addEventListener('change', (event) => {
     }
   }
   if (field.matches('[data-project-field]')) scheduleSave();
+  if (field.name === 'model' && field.closest('#media-image-form')) { const project=activeProject(); if(project){project.selectedImageModel=field.value;scheduleSave(project);} }
+  if (field.name === 'model' && field.closest('#media-video-form')) { const project=activeProject(); if(project){project.selectedVideoModel=field.value;scheduleSave(project);} }
 });
 window.addEventListener('online', updateNetwork);
 window.addEventListener('offline', updateNetwork);
