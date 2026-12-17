@@ -108,17 +108,16 @@ function scrollChatToLatest(behavior = 'auto') {
   const messages = document.querySelector('#chat-messages');
   if (!messages) return;
   const scroll = () => {
+    if (!messages.isConnected) return;
+    messages.scrollTop = messages.scrollHeight;
     const latest = messages.lastElementChild;
-    messages.scrollTo({ top: Math.max(0, messages.scrollHeight - messages.clientHeight), behavior: 'auto' });
     if (latest) {
-      const overflow = latest.getBoundingClientRect().bottom - messages.getBoundingClientRect().bottom;
-      if (overflow > 0) messages.scrollTop += overflow + 16;
+      const box = messages.getBoundingClientRect(), last = latest.getBoundingClientRect();
+      if (last.bottom > box.bottom) messages.scrollTop += last.bottom - box.bottom + 18;
     }
   };
-  scroll();
-  requestAnimationFrame(scroll);
-  requestAnimationFrame(() => requestAnimationFrame(scroll));
-  if (behavior === 'smooth') requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' }));
+  scroll(); requestAnimationFrame(scroll); requestAnimationFrame(() => requestAnimationFrame(scroll));
+  if (behavior === 'smooth') requestAnimationFrame(() => messages.scrollTo({top:messages.scrollHeight,behavior:'smooth'}));
 }
 
 async function loadChatHistory(projectId, { renderAfter = true } = {}) {
@@ -165,7 +164,7 @@ function renderProjects(project) {
 function renderStory(project) {
   if (!project) return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
   const scenes = project.scenes || [];
-  return `${pageHeader('SCRIPT & STORYBOARD', '대본 · 스토리보드', '장면별 이야기, 대사와 연출 메모를 정리하세요. 변경사항은 자동 저장됩니다.', '<button class="button button-primary" data-action="add-scene">＋ 장면 추가</button>')}<div class="story-summary"><div><b>${escapeHtml(project.title)}</b><small>${scenes.length}개 장면 · ${escapeHtml(project.ratio || '16:9')} · ${project.runtime || '—'}분</small></div><span class="badge badge-local">오프라인 편집 가능</span></div>${scenes.length ? `<div class="scene-list">${scenes.map((scene, index) => `<article class="scene-card"><div class="scene-number"><span>SCENE</span><b>${String(index + 1).padStart(2, '0')}</b><button class="icon-button danger-icon" data-action="delete-scene" data-id="${escapeHtml(scene.id)}" aria-label="장면 삭제">×</button></div><div class="scene-fields"><label class="scene-title-label">장면 제목<input data-scene-field="title" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.title)}" /></label><div class="form-row"><label>장소<input data-scene-field="location" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.location || '')}" placeholder="장소" /></label><label>분위기<input data-scene-field="mood" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.mood || '')}" placeholder="분위기" /></label></div><label>장면 설명<textarea data-scene-field="description" data-id="${escapeHtml(scene.id)}" rows="2">${escapeHtml(scene.description || '')}</textarea></label><label>대사<textarea data-scene-field="dialogue" data-id="${escapeHtml(scene.id)}" rows="2" placeholder="대사 입력">${escapeHtml(scene.dialogue || '')}</textarea></label><label>카메라 연출<input data-scene-field="camera" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.camera || '')}" placeholder="예: 와이드 샷에서 천천히 줌인" /></label><label>이미지 프롬프트 메모<textarea data-scene-field="imagePrompt" data-id="${escapeHtml(scene.id)}" rows="2" placeholder="생성용 메모. Provider 연결 전에는 이미지가 만들어지지 않습니다.">${escapeHtml(scene.imagePrompt || '')}</textarea></label></div></article>`).join('')}</div>` : '<div class="empty-inline">아직 장면이 없습니다. 첫 장면을 추가해 보세요.</div>'}`;
+  return `${pageHeader('SCRIPT & STORYBOARD', '대본 · 스토리보드', '장면별 이야기, 대사와 연출 메모를 정리하세요. 변경사항은 자동 저장됩니다.', '<button class="button button-quiet" data-action="generate-storyboard">✦ AI 스토리보드 생성</button><button class="button button-primary" data-action="add-scene">＋ 장면 추가</button>')}<div class="story-summary"><div><b>${escapeHtml(project.title)}</b><small>${scenes.length}개 장면 · ${escapeHtml(project.ratio || '16:9')} · ${project.runtime || '—'}분</small></div><span class="badge badge-local">오프라인 편집 가능</span></div>${scenes.length ? `<div class="scene-list">${scenes.map((scene, index) => `<article class="scene-card"><div class="scene-number"><span>SCENE</span><b>${String(index + 1).padStart(2, '0')}</b><button class="icon-button danger-icon" data-action="delete-scene" data-id="${escapeHtml(scene.id)}" aria-label="장면 삭제">×</button></div><div class="scene-fields"><label class="scene-title-label">장면 제목<input data-scene-field="title" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.title)}" /></label><div class="form-row"><label>장소<input data-scene-field="location" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.location || '')}" placeholder="장소" /></label><label>분위기<input data-scene-field="mood" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.mood || '')}" placeholder="분위기" /></label></div><label>장면 설명<textarea data-scene-field="description" data-id="${escapeHtml(scene.id)}" rows="2">${escapeHtml(scene.description || '')}</textarea></label><label>대사<textarea data-scene-field="dialogue" data-id="${escapeHtml(scene.id)}" rows="2" placeholder="대사 입력">${escapeHtml(scene.dialogue || '')}</textarea></label><label>카메라 연출<input data-scene-field="camera" data-id="${escapeHtml(scene.id)}" value="${escapeHtml(scene.camera || '')}" placeholder="예: 와이드 샷에서 천천히 줌인" /></label><label>이미지 프롬프트 메모<textarea data-scene-field="imagePrompt" data-id="${escapeHtml(scene.id)}" rows="2" placeholder="생성용 메모. Provider 연결 전에는 이미지가 만들어지지 않습니다.">${escapeHtml(scene.imagePrompt || '')}</textarea></label></div></article>`).join('')}</div>` : '<div class="empty-inline">아직 장면이 없습니다. 첫 장면을 추가해 보세요.</div>'}`;
 }
 function renderCharacters(project) {
   if (!project) return '<div class="empty-inline">먼저 프로젝트를 만들어 주세요.</div>';
@@ -195,7 +194,7 @@ function renderAgent(project) {
     <header class="mm-studio-top"><div class="mm-title-block"><span class="eyebrow">HOON AI · CREATIVE PRODUCTION SUITE</span><h1>${escapeHtml(project.title)}</h1><p>${escapeHtml(project.genre || '장르 미정')} <i>·</i> ${escapeHtml(project.ratio || '16:9')} <i>·</i> ${scenes.length}개 장면</p></div><div class="mm-top-controls"><span class="mm-save-indicator"><i></i> 자동 저장</span><button class="button button-quiet button-small" data-page="story">대본 편집</button><button class="button button-primary button-small" data-action="add-scene">＋ 장면 추가</button></div></header>
     <nav class="mm-mobile-tabs" aria-label="스튜디오 패널"><button data-pane="board" class="${activeStudioPane === 'board' ? 'active' : ''}">스토리보드</button><button data-pane="preview" class="${activeStudioPane === 'preview' ? 'active' : ''}">미리보기</button><button data-pane="chat" class="${activeStudioPane === 'chat' ? 'active' : ''}">AI 어시스턴트</button></nav>
     <div class="mm-studio-grid">
-      <aside class="mm-pane mm-left-pane ${activeStudioPane === 'board' ? 'is-active' : ''}" data-studio-panel="board"><div class="mm-pane-head"><div><span class="eyebrow">PROJECT CONTENT</span><h2>스토리보드</h2></div><span class="count">${scenes.length}</span></div><div class="mm-section-label">SCENES <button data-action="add-scene">＋ 추가</button></div><div class="mm-scene-list">${sceneList || '<div class="mm-empty">장면을 추가해 제작을 시작하세요.</div>'}</div><div class="mm-cast-section"><div class="mm-section-label">CHARACTER BOARD <button data-page="characters">관리 ↗</button></div><div class="mm-cast-list">${cast || '<span class="mm-empty">등록된 캐릭터가 없습니다.</span>'}</div></div><div class="mm-left-foot"><span>PROJECT DATA</span><b>${escapeHtml(project.style || '제작 스타일 미설정')}</b></div></aside>
+      <aside class="mm-pane mm-left-pane ${activeStudioPane === 'board' ? 'is-active' : ''}" data-studio-panel="board"><div class="mm-pane-head"><div><span class="eyebrow">PROJECT CONTENT</span><h2>스토리보드</h2></div><span class="count">${scenes.length}</span></div><div class="mm-section-label">SCENES <span class="mm-board-actions"><button data-action="generate-storyboard">✦ AI 생성</button><button data-action="add-scene">＋ 추가</button></span></div><div class="mm-scene-list">${sceneList || '<div class="mm-empty">장면을 추가해 제작을 시작하세요.</div>'}</div><div class="mm-cast-section"><div class="mm-section-label">CHARACTER BOARD <button data-page="characters">관리 ↗</button></div><div class="mm-cast-list">${cast || '<span class="mm-empty">등록된 캐릭터가 없습니다.</span>'}</div></div><div class="mm-left-foot"><span>PROJECT DATA</span><b>${escapeHtml(project.style || '제작 스타일 미설정')}</b></div></aside>
       <section class="mm-pane mm-preview-pane ${activeStudioPane === 'preview' ? 'is-active' : ''}" data-studio-panel="preview"><div class="mm-pane-head"><div><span class="eyebrow">ANIMATIC CANVAS</span><h2>장면 미리보기</h2></div><span class="badge badge-local">${escapeHtml(project.ratio || '16:9')}</span></div><div class="mm-preview-stage"><div class="mm-preview-frame"><div class="mm-frame-sky"></div><div class="mm-frame-hill"></div><div class="mm-frame-moon">✦</div><div class="mm-frame-subject">${escapeHtml((characters[0]?.name || 'H').slice(0,1))}</div><div class="mm-frame-caption"><span>SCENE ${String(index + 1).padStart(2, '0')}</span><b>${escapeHtml(selected?.title || '장면을 선택하세요')}</b></div><div class="mm-frame-grain"></div></div></div><div class="mm-preview-controls"><button class="icon-button" data-select-scene="${escapeHtml(scenes[Math.max(0,index - 1)]?.id || '')}" aria-label="이전 장면">‹</button><button class="mm-play-button" type="button" disabled title="실제 애니메틱 재생은 후속 구현 예정">▶</button><button class="icon-button" data-select-scene="${escapeHtml(scenes[Math.min(scenes.length - 1,index + 1)]?.id || '')}" aria-label="다음 장면">›</button><span>정지 미리보기 · ${index + 1} / ${Math.max(1,scenes.length)}</span><button class="text-button" data-page="story">씬 편집 ↗</button></div><div class="mm-scene-inspector"><div class="mm-inspector-title"><div><span class="eyebrow">SELECTED SCENE</span><h3>${escapeHtml(selected?.title || '선택된 장면 없음')}</h3></div><span class="badge badge-planned">기획 중</span></div><div class="mm-inspector-grid"><div><small>장소</small><b>${escapeHtml(selected?.location || '미설정')}</b></div><div><small>분위기</small><b>${escapeHtml(selected?.mood || '미설정')}</b></div><div><small>카메라</small><b>${escapeHtml(selected?.camera || '연출 미설정')}</b></div></div><p>${escapeHtml(selected?.description || '장면 설명이 아직 없습니다.')}</p>${selected?.dialogue ? `<blockquote>${escapeHtml(selected.dialogue)}</blockquote>` : ''}</div><div class="mm-timeline"><div class="mm-timeline-head"><b>SCENE TIMELINE</b><span>${scenes.length} CUTS</span></div><div class="mm-timeline-track">${scenes.map((scene,i)=>`<button data-select-scene="${escapeHtml(scene.id)}" class="${scene.id === selected?.id ? 'active' : ''}"><i>${String(i+1).padStart(2,'0')}</i><b>${escapeHtml(scene.title || '장면')}</b></button>`).join('') || '<span class="mm-empty">장면 없음</span>'}</div></div></section>
       ${chatPanel}
     </div><div class="mm-statusbar"><span><i></i> ${statusTitle}</span><span>현재는 기획·스토리보드 중심 MVP · 이미지/영상 생성 미연결</span><button data-page="queue">작업 큐 확인 ↗</button></div>
@@ -357,7 +356,18 @@ async function applyAgentActions(actions, project) {
   if (!Array.isArray(actions) || !project) return [];
   const applied = [];
   for (const action of actions.slice(0, 10)) {
-    if (!action || action.type !== 'upsert_character') continue;
+    if (!action) continue;
+    if (action.type === 'replace_scenes' && Array.isArray(action.scenes)) {
+      const nextScenes = action.scenes.slice(0, 20).filter((scene) => scene && typeof scene === 'object' && String(scene.title || '').trim()).map((scene, index) => ({
+        id: id(), title: String(scene.title || `장면 ${index + 1}`).slice(0, 120),
+        location: String(scene.location || '').slice(0, 120), mood: String(scene.mood || '').slice(0, 80),
+        description: String(scene.description || '').slice(0, 1200), dialogue: String(scene.dialogue || '').slice(0, 1200),
+        camera: String(scene.camera || '').slice(0, 500), imagePrompt: String(scene.imagePrompt || '').slice(0, 1200), status: 'planning'
+      }));
+      if (nextScenes.length) { project.scenes = nextScenes; selectedSceneId = nextScenes[0].id; applied.push(`스토리보드 ${nextScenes.length}개 장면`); }
+      continue;
+    }
+    if (action.type !== 'upsert_character') continue;
     const source = action.character && typeof action.character === 'object' ? action.character : {};
     const name = String(source.name || '').trim().slice(0, 80);
     if (!name) continue;
@@ -377,6 +387,38 @@ async function applyAgentActions(actions, project) {
   if (!saved) throw new Error('캐릭터 데이터 저장에 실패했습니다. 저장 공간을 확인해 주세요.');
   toast(`캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
   return uniqueNames;
+}
+
+async function generateStoryboard() {
+  const project = activeProject();
+  if (!project) return toast('먼저 프로젝트를 선택해 주세요.', 'error');
+  if (agentApiStatus !== 'online') return toast('AI Provider가 연결되지 않았습니다. 연결 설정을 확인해 주세요.', 'error');
+  const button = document.querySelector('[data-action="generate-storyboard"]');
+  if (button) { button.disabled = true; button.textContent = '생성 중…'; }
+  const prompt = [
+    '현재 프로젝트를 바탕으로 스토리보드 장면 구성을 실제로 생성해 주세요.',
+    '반드시 replace_scenes action을 반환하세요. 기존 장면이 있으면 이야기 흐름을 유지하면서 전체 장면 목록을 구성하세요.',
+    '장면은 5~8개로 구성하고 각 장면에 title, location, mood, description, dialogue, camera, imagePrompt 문자열을 포함하세요.',
+    '장면 설명은 시각적으로 구체적이고 앞뒤 장면이 자연스럽게 연결되어야 합니다. imagePrompt는 이미지 생성용 묘사이며 실제 이미지 생성이라고 주장하지 마세요.',
+    '응답은 {"reply":"생성한 구성의 간단한 설명","actions":[{"type":"replace_scenes","scenes":[{"title":"","location":"","mood":"","description":"","dialogue":"","camera":"","imagePrompt":""}]}]} 형식의 JSON 객체 하나입니다.'
+  ].join(' ');
+  try {
+    const response = await fetch('/api/agent/chat', { method:'POST', headers:{'content-type':'application/json'},
+      body:JSON.stringify({projectId:project.id,message:prompt,project:{title:project.title,description:project.description,genre:project.genre,style:project.style,scenes:project.scenes||[],characters:project.characters||[]}})
+    });
+    const result = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(result.error || result.detail || `AI API 오류(${response.status})`);
+    if (result.provider === 'none') throw new Error('실제 AI 모델이 연결되지 않아 생성하지 못했습니다.');
+    const applied = await applyAgentActions(result.actions, project);
+    if (!applied.some((item)=>item.startsWith('스토리보드'))) throw new Error('AI가 장면 데이터 형식으로 응답하지 않았습니다. 다시 시도해 주세요.');
+    agentApiStatus='online';
+    chat=(Array.isArray(result.history)?result.history:[]).map((item)=>({role:item.role,text:item.content||'',provider:item.provider||result.provider||'none'}));
+    chatProjectId=project.id;
+    await persist(project);
+    render();
+    toast('스토리보드 장면을 생성해 저장했어요.');
+  } catch(error) { toast(error.message || '스토리보드 생성에 실패했습니다.','error'); }
+  finally { const current=document.querySelector('[data-action="generate-storyboard"]'); if(current){current.disabled=false;current.textContent='✦ AI 스토리보드 생성';} }
 }
 
 async function sendChat(message) {
@@ -443,6 +485,7 @@ app.addEventListener('click', async (event) => {
   if (action === 'new-project') openModal();
   if (action === 'close-modal') document.querySelector('#project-dialog')?.close();
   if (action === 'open-project') { activeProjectId = button.dataset.id; localStorage.setItem('hoon-active-project', activeProjectId); chatProjectId = null; chat = [{ role: 'assistant', text: '프로젝트 대화 기록을 불러오고 있어요…' }]; currentPage = 'projects'; void loadChatHistory(activeProjectId, { renderAfter: false }); render(); }
+  if (action === 'generate-storyboard') { await generateStoryboard(); return; }
   if (action === 'add-scene') addScene();
   if (action === 'add-character') addCharacter();
   if (action === 'add-task') addTask();
