@@ -66,9 +66,11 @@ async function persist(project = activeProject()) {
     setSaved('기기에 저장됨');
     const updated = document.querySelector('[data-updated]');
     if (updated) updated.textContent = '방금 저장됨';
+    return true;
   } catch (error) {
     setSaved('저장 실패');
     toast(`저장하지 못했습니다: ${error.message}`, 'error');
+    return false;
   }
 }
 function scheduleSave(project = activeProject()) {
@@ -332,8 +334,9 @@ async function applyAgentActions(actions, project) {
   }
   if (applied.length) {
     const uniqueNames = [...new Set(applied)];
-    await persist(project);
+    const saved = await persist(project);
     render();
+    if (!saved) return [];
     toast(`캐릭터 보드에 ${uniqueNames.length}명의 캐릭터를 반영했어요.`);
     return uniqueNames;
   }
