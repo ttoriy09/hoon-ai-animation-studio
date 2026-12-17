@@ -108,11 +108,15 @@ function parseAgentOutput(raw) {
   return { reply: text || '응답이 비어 있습니다.', actions: [] };
 }
 
-async function generateReply(env, project, history, message) {
+async function generateReply(env, project, history, message, attachments = []) {
+  const userContent = attachments.length ? [
+    { type: "text", text: (message || "첨부한 참고 이미지를 분석해 주세요.") + "\\n\\n첨부 이미지는 캐릭터·배경·색감·구도 참고 자료입니다. 이미지에서 확인되는 내용만 근거로 답변하세요." },
+    ...attachments.map((item) => ({ type: "image_url", image_url: { url: item.dataUrl } }))
+  ] : message;
   const messages = [
     { role: "system", content: systemPrompt(project) },
     ...history.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content })),
-    { role: "user", content: message }
+    { role: "user", content: userContent }
   ];
   if (env.OPENAI_API_KEY && env.OPENAI_MODEL) {
     try {
@@ -123,7 +127,11 @@ async function generateReply(env, project, history, message) {
     }
   }
   if (env.AI) {
-    return { text: await callWorkersAI(env, messages), provider: "cloudflare-workers-ai", mode: "live" };
+    const fallbackMessages = attachments.length ? [
+      ...messages.slice(0, -1),
+      { role: "user", content: (message || "참고 이미지가 첨부되었습니다.") + "\\n\\n[시각 입력 미지원 안내: 현재 연결된 Workers AI 텍스트 모델에는 이미지 픽셀이 전달되지 않았습니다. 이미지의 시각적 내용을 추측하지 말고 사용자에게 이미지 설명을 요청하세요.]" }
+    ] : messages;
+    return { text: await callWorkersAI(env, fallbackMessages), provider: "cloudflare-workers-ai", mode: "live" };
   }
   return {
     text: "현재 Cloudflare Worker에는 사용할 수 있는 AI Provider가 설정되지 않았습니다. 대화 내용은 이 세션에 저장되었지만 실제 AI 추론은 실행하지 않았어요. Cloudflare Workers AI 바인딩을 활성화하거나 서버 측 OPENAI_API_KEY와 OPENAI_MODEL을 설정해 주세요.",
@@ -160,13 +168,14 @@ export class AgentSession {
     if (body.reset) await this.ctx.storage.delete("history");
     const history = await this.ctx.storage.get("history") || [];
     try {
-      const result = await generateReply(this.env, body.project, history, body.message);
+      const attachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
+      const result = await generateReply(this.env, body.project, history, body.message, attachments);
       const structured = result.provider === "none"
         ? { reply: result.text, actions: [] }
         : parseAgentOutput(result.text);
       const updated = [
         ...history,
-        { role: "user", content: body.message, createdAt: new Date().toISOString() },
+        { role: "user", content: body.message || "참고 이미지를 첨부했습니다.", attachmentNames: attachments.map((item) => String(item.name || "참고 이미지").slice(0, 120)), createdAt: new Date().toISOString() },
         { role: "assistant", content: structured.reply, provider: result.provider, createdAt: new Date().toISOString() }
       ].slice(-MAX_HISTORY);
       await this.ctx.storage.put("history", updated);
