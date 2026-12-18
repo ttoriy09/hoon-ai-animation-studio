@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoon-studio-shell-v6';
+const CACHE_NAME = 'hoon-studio-shell-v7';
 const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './db.js', './manifest.webmanifest', './icon.svg', './dashboard-v2.js', './dashboard-v2.css'];
 const NETWORK_FIRST = new Set(['/', '/index.html', '/styles.css', '/app.js', '/db.js', '/manifest.webmanifest', '/icon.svg', '/dashboard-v2.js', '/dashboard-v2.css']);
 
