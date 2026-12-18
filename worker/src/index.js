@@ -41,6 +41,11 @@ export default {
     }
 
     const imageModels = new Set(["fal-ai/gemini-3.1-flash-image-preview"]);
+    const workersImageModels = {
+      "cloudflare-flux": "@cf/black-forest-labs/flux-1-schnell",
+      "flux-2-klein-9b": "black-forest-labs/flux-2-klein-9b",
+      "flux-2-max": "black-forest-labs/flux-2-max"
+    };
     const videoModels = new Set([
       "bytedance/seedance-2.0/text-to-video",
       "bytedance/seedance-2.0/image-to-video",
@@ -53,14 +58,29 @@ export default {
       const prompt = String(body.prompt || "").trim();
       if (!prompt || prompt.length > 1800) return json({ error: "이미지 프롬프트는 1~1800자여야 합니다." }, 400, headers);
       const model = String(body.model || "cloudflare-flux");
-      if (model === "cloudflare-flux") {
+      if (Object.hasOwn(workersImageModels, model)) {
         if (!env.AI) return json({ error: "Cloudflare Workers AI 바인딩이 설정되지 않았습니다." }, 503, headers);
+        if (model === "flux-2-klein-9b" && !env.AI_GATEWAY_ID) {
+          return json({ error: "FLUX.2 Klein 9B는 Cloudflare AI Gateway 연결이 필요합니다. 현재 기본 FLUX.1 Schnell을 사용하거나 운영자가 Gateway 설정을 완료한 뒤 다시 시도해 주세요." }, 503, headers);
+        }
         try {
-          const result = await env.AI.run(env.IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
+          const ratio = String(body.aspectRatio || "16:9");
+          const resolution = String(body.resolution || "1K");
+          const dimensions = resolution === "2K" ? { "16:9":[2048,1152], "9:16":[1152,2048], "1:1":[1536,1536], "4:3":[2048,1536] } : { "16:9":[1024,576], "9:16":[576,1024], "1:1":[1024,1024], "4:3":[1024,768] };
+          const [width,height] = dimensions[ratio] || dimensions["16:9"];
+          const input = model === "cloudflare-flux"
+            ? { prompt, steps: 4, width: 1024, height: 576 }
+            : model === "flux-2-klein-9b"
+              ? { prompt, width, height, num_steps: 30, guidance: 7.5 }
+              : { prompt, width, height, output_format: "jpeg" };
+          const result = model === "flux-2-klein-9b"
+            ? await env.AI.run(workersImageModels[model], input, { gateway: { id: env.AI_GATEWAY_ID } })
+            : await env.AI.run(workersImageModels[model], input);
           const image = result && (result.image || (result.result && result.result.image));
-          if (typeof image !== "string" || !image) throw new Error("모델이 이미지 데이터를 반환하지 않았습니다.");
-          return json({ ok: true, provider: "cloudflare-workers-ai", mimeType: "image/jpeg", image, model }, 200, headers);
-        } catch (error) { return json({ error: "FLUX 이미지 생성에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
+          if (typeof image !== "string" || !image) throw new Error("모델이 이미지 결과를 반환하지 않았습니다.");
+          if (/^https:\/\//i.test(image)) return json({ ok:true, provider:"cloudflare-ai", imageUrl:image, model }, 200, headers);
+          return json({ ok:true, provider:"cloudflare-ai", mimeType:"image/jpeg", image, model }, 200, headers);
+        } catch (error) { return json({ error: "선택한 FLUX 이미지 모델 실행에 실패했습니다.", detail: String(error && (error.message || error)) }, 502, headers); }
       }
       if (env.MEDIA_GENERATION_ENABLED !== "true") return json({ error: "외부 이미지 Provider는 기본 무료 모드에서 비활성화되어 있습니다." }, 403, headers);
       if (!imageModels.has(model)) return json({ error: "지원하지 않는 이미지 모델입니다." }, 400, headers);
